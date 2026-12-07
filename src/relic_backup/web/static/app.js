@@ -234,6 +234,14 @@ function addDest(kind) {
   renderDests();
 }
 
+function renderProjects() {
+  C.projects = C.projects || { roots: [], max_depth: 4 };
+  C.inventory = C.inventory || { enabled: true };
+  $("proj-roots").value = (C.projects.roots || []).join("\n");
+  $("proj-depth").value = C.projects.max_depth ?? 4;
+  $("inv-enabled").checked = C.inventory.enabled !== false;
+}
+
 function renderSched() {
   $("sched-enabled").checked = !!C.schedule.enabled;
   $("sched-time").value = C.schedule.time || "03:45";
@@ -265,7 +273,7 @@ function renderLog() {
 
 function render() {
   $("cfgpath").textContent = "設定ファイル: " + S.config_path;
-  renderStatus(); renderTools(); renderExtras(); renderDests(); renderSched(); renderLog(); markDirty();
+  renderStatus(); renderTools(); renderExtras(); renderProjects(); renderDests(); renderSched(); renderLog(); markDirty();
 }
 
 function switchTab(name) {
@@ -303,6 +311,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
   $("show-all").addEventListener("change", renderTools);
   $("add-extra").addEventListener("click", addExtra);
+  $("proj-roots").addEventListener("input", (e) => {
+    C.projects.roots = e.target.value.split("\n").map((v) => v.trim()).filter(Boolean); markDirty();
+  });
+  $("proj-depth").addEventListener("input", (e) => { C.projects.max_depth = parseInt(e.target.value || "4", 10); markDirty(); });
+  $("inv-enabled").addEventListener("change", (e) => { C.inventory.enabled = e.target.checked; markDirty(); });
   $("btn-save").addEventListener("click", () => runJob("/api/save"));
   $("btn-dry").addEventListener("click", () => runJob("/api/save", { dry_run: true }));
   $("btn-check").addEventListener("click", () => runJob("/api/check"));

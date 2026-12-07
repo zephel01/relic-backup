@@ -2,7 +2,7 @@
 
 relic-backup で、AI コーディングツールの設定と履歴を「なくならない形」で残すための手順。保存先の書き方、パスワードと鍵の扱い、毎日の運用、取り出し方までをまとめる。
 
-- 対象バージョン: v0.1.2
+- 対象バージョン: v0.1.3
 - コマンドの一覧は [README](../../README.ja.md#使い方)
 
 ## 目次
@@ -16,6 +16,7 @@ relic-backup で、AI コーディングツールの設定と履歴を「なく�
 7. [取り出し（restore）](#7-取り出しrestore)
 8. [困ったとき](#8-困ったとき)
 9. [保存する中身の選び方と追加のパス](#9-保存する中身の選び方と追加のパス)
+10. [プロジェクトの AI ファイル・参照スクリプト・ツール一覧](#10-プロジェクトの-ai-ファイル参照スクリプトツール一覧)
 
 ---
 
@@ -199,7 +200,7 @@ enabled = true
 4. `<account_id>` はダッシュボードの R2 の画面に出ている。
 
 > [!NOTE]
-> R2 は restic の公式ドキュメントには載っていない。S3 互換として動く想定で、v0.1.2 の時点では実機で確かめていない。最初は `relic init --dest r2` → `relic save --dest r2` → `relic check --dest r2` の順で動作を確かめる。
+> R2 は restic の公式ドキュメントには載っていない。S3 互換として動く想定で、v0.1.3 の時点では実機で確かめていない。最初は `relic init --dest r2` → `relic save --dest r2` → `relic check --dest r2` の順で動作を確かめる。
 
 ## 3. パスワードと鍵の管理
 
@@ -441,3 +442,36 @@ enabled = true
 - `/` とホームフォルダ全体は指定できない。範囲を絞る。
 - `redact = true` はファイルだけ。フォルダの中の設定を伏せたいときは `~/.coderouter/*.yaml` のようにワイルドカードで書く。
 - 取り出しは名前で行う：`relic restore scripts --target ~/restore-scripts`
+
+## 10. プロジェクトの AI ファイル・参照スクリプト・ツール一覧
+
+### プロジェクトの AI ファイル
+
+リポジトリの中にも、GitHub に残らない AI 用ファイルがある。`CLAUDE.local.md`、`.claude/settings.local.json`、gitignore した `.mcp.json` などで、ディスクが壊れるとコードは戻っても、これらは消える。探す場所を指定すると、その下の Git リポジトリからこれらを集める。
+
+```toml
+[projects]
+roots = ["~/works", "~/workspace"]   # 探す場所。/ は不可
+max_depth = 4                         # 何階層下までリポジトリを探すか（1〜8）
+```
+
+- Git に**入っていない**もの（未追跡・gitignore されたもの）だけを保存する。Git に入っているものは GitHub にあるので対象外。
+- 探すファイル：`CLAUDE.local.md`・`CLAUDE.md`・`AGENTS.md`・`GEMINI.md`、`.cursorrules`・`.clinerules`、`.claude/`（skills・agents・commands・hooks・settings）、`.mcp.json`、`.cursor/`（rules・mcp.json）、`.gemini/`、`.codex/`、`.kiro/`（steering・specs・hooks）、`.serena/`、`opencode.json`、Aider の設定と履歴など。
+- `.mcp.json`・`.claude/settings*.json` などキーが入りやすいものは、キーを伏せたコピーを保存する。
+- `node_modules`・`.venv` などの中や、リポジトリの中のリポジトリは探さない。
+- 画面ではツールの一覧に「プロジェクトの AI ファイル」として出る。中身の種類ごとに外せる。
+- 取り出し：`relic restore projects --target ~/restore-projects`。新しいマシンでは、先に `[projects] roots` を同じように書いておく（探す場所ごと取り出す）。
+
+### 設定から参照されているスクリプト
+
+Claude Code の `settings.json` の statusLine・hooks、Codex の `config.toml` の notify が呼んでいるスクリプトは、`~/.claude` の外にあっても自動で対象にする（中身の種類は「フック・スクリプト」）。`/usr/`・`/opt/homebrew/` などシステムやパッケージ管理の下にあるものは入れない。`relic scan -v` の `hooks` の行で確かめられる。
+
+### 入れているツールの一覧
+
+保存のたびに、brew・npm・pnpm・bun・uv・pipx・cargo・apt・snap、VS Code / Cursor の拡張、Ollama のモデルの一覧を `inventory.txt` にして一緒に保存する。中身は入れず、名前とバージョンだけ。新しいマシンで入れ直すときの手がかりにする。
+
+```bash
+relic restore inventory --target ~/restore-inventory
+```
+
+いらなければ `[inventory] enabled = false`（Web 画面の「入れているツールの一覧も保存する」）。

@@ -40,6 +40,8 @@
 ## 特長
 
 - **入っているツールを自動で見つける**：ツールごとに「設定」と「履歴」を選べ、さらに中身の種類（指示ファイル・スキル・エージェント・フック・プラグイン・その他の設定・キーを含む設定・履歴）ごとに外せる
+- **プロジェクトの AI ファイル**：指定したフォルダの下の Git リポジトリから、Git に入っていない `CLAUDE.local.md`・`.claude/settings.local.json`・gitignore した `.mcp.json` などを集める
+- **参照スクリプトとツール一覧**：Claude Code の statusLine・hooks、Codex の notify が呼ぶスクリプトを自動で対象にする。brew・npm・uv などで入れたツールの一覧も保存する
 - **追加のパス**：ツールの定義にないファイルやフォルダ（自作スクリプト、定義のない AI ツールの設定など）を足せる。除外パターンも書ける
 - **認証情報は保存しない**：`.credentials.json`・`auth.json`・OAuth のトークンなどは、選択に関係なく除外する
 - **キーを伏せて保存**：API キーが混ざる設定ファイル（`~/.claude.json`、Grok の `user-settings.json` など）は、キーを `***REDACTED-BY-RELIC***` に置き換えたコピーを保存する。`max_tokens` のような数値や、`$ENV` / `op://` の参照は残す
@@ -72,8 +74,8 @@ sudo apt install restic        # Ubuntu
 brew install restic            # macOS
 
 # relic 本体（TUI も使うなら [tui] を付ける）
-uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.2"
-# または: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.2"
+uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.3"
+# または: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.3"
 
 relic --version
 ```
@@ -111,6 +113,9 @@ enabled = true
 config = true
 history = true
 skip = ["plugins"]          # 外す中身の種類（任意）
+
+[projects]                  # Git に入っていない AI 用ファイルを探す場所（任意）
+roots = ["~/works"]
 
 [[extra]]                   # 追加のパス（任意）
 name = "scripts"

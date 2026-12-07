@@ -16,8 +16,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import discover
 from . import paths as P
-from .profiles import ITEM_KEYS, Profile, all_profiles
+from .profiles import ITEM_KEYS, PROJECTS, Profile, all_profiles
 from .restic import Repo, ResticError
 from .secrets import SECRET_GLOBS, scan_paths, write_redacted_copy
 
@@ -96,7 +97,7 @@ class Plan:
 
 
 def build_plan(cfg: dict[str, Any], log: Log, only: list[str] | None = None) -> Plan:
-    profiles = all_profiles(cfg)
+    profiles = all_profiles(cfg, fresh=True)
     sel = tool_selection(cfg, profiles)
     staging = P.staging_dir()
     if staging.exists():
@@ -122,6 +123,11 @@ def build_plan(cfg: dict[str, Any], log: Log, only: list[str] | None = None) -> 
         plan.excludes += prof.patterns("secrets")
     if plan.redacted:
         plan.includes.append(staging / "redacted")
+    if (cfg.get("inventory", {}) or {}).get("enabled", True) and not only:
+        inv = staging / "inventory.txt"
+        inv.write_text(discover.inventory_text(), encoding="utf-8")
+        plan.includes.append(inv)
+        log("入れているツールの一覧を保存する（inventory.txt）")
     manifest = {
         "host": host_label(cfg), "time": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tools": plan.tools,
         "redacted": [{"source": str(a), "masked": n} for a, _, n in plan.redacted],
@@ -278,9 +284,10 @@ def restore(cfg: dict[str, Any], tool: str, target: Path, dest: str | None = Non
     """ツール1つ分を target に取り出す。元の場所には書き戻さない。"""
     log = make_logger(echo)
     profiles = all_profiles(cfg)
-    if tool not in profiles:
-        raise ResticError(f"知らないツール: {tool}")
-    prof = profiles[tool]
+    if tool not in profiles and tool != "inventory":
+        hint = "（プロジェクト内のファイルは、設定の [projects] roots を書いてから）" if tool == PROJECTS else ""
+        raise ResticError(f"知らないツール: {tool}{hint}")
+    prof = profiles.get(tool)
     ds = _dests(cfg, [dest] if dest else None)
     if not ds:
         raise ResticError("保存先がない")
@@ -288,9 +295,18 @@ def restore(cfg: dict[str, Any], tool: str, target: Path, dest: str | None = Non
     target.mkdir(parents=True, exist_ok=True)
     if any(target.iterdir()):
         raise ResticError(f"取り出し先が空ではない: {target}")
-    inc = [p for k in ITEM_KEYS if k != "redact" for p in prof.patterns(k)]
     staging_red = str(P.staging_dir() / "redacted")
-    inc += [staging_red + "/" + p.lstrip("/") for p in prof.patterns("redact")]
+    if tool == "inventory":
+        inc = [str(P.staging_dir() / "inventory.txt")]
+    elif tool == PROJECTS:
+        # 新しいマシンではファイルが無いので、探す場所ごと取り出す（スナップショットには AI 用ファイルしか入っていない）
+        roots = [str(P.home()) + r[1:] if r.startswith("~") else r
+                 for r in (cfg.get("projects", {}) or {}).get("roots", [])]
+        inc = roots + [staging_red + "/" + r.lstrip("/") for r in roots]
+    else:
+        assert prof is not None
+        inc = [p for k in ITEM_KEYS if k != "redact" for p in prof.patterns(k)]
+        inc += [staging_red + "/" + p.lstrip("/") for p in prof.patterns("redact")]
     repo.restore(snapshot, target, inc)
     log(f"[{repo.name}] {tool} を {target} に取り出した（キーを伏せたコピーは {target}{staging_red} の下）")
     return target

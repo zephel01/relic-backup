@@ -27,6 +27,8 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setenv("RELIC_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.delenv("CODEX_HOME", raising=False)
     monkeypatch.delenv("GROK_HOME", raising=False)
+    # テストでは実機のパッケージ管理を呼ばない（遅い・環境で変わる）
+    monkeypatch.setattr("relic_backup.discover.INVENTORY_COMMANDS", [])
     # Claude Code
     (h / ".claude/projects/p1").mkdir(parents=True)
     (h / ".claude/projects/p1/s.jsonl").write_text('{"role":"user","text":"hello"}\n')
@@ -210,7 +212,8 @@ def test_scan_table_aligns_wide_titles(home, capsys):
     (home / ".config/Claude").mkdir(parents=True)
     (home / ".config/Claude/claude_desktop_config.json").write_text('{"mcpServers":{}}')
     assert cli.main(["scan"]) == 0
-    lines = [ln for ln in capsys.readouterr().out.splitlines() if ln.strip()]
+    table = capsys.readouterr().out.split("\n\n")[0]   # 表の部分（後ろの補足は除く）
+    lines = [ln for ln in table.splitlines() if ln.strip()]
     for ln in lines:
         body = ln.split("  （")[0].rstrip() if "（場所は未確認）" in ln else ln
         if ln.startswith("ツール"):
@@ -358,3 +361,105 @@ def test_restore_extra_path(home, tmp_path):
     out = tmp_path / "out"
     runner.restore(cfg, "scripts", out)
     assert (out / str(home).lstrip("/") / "scripts/run.sh").read_text() == "echo hi\n"
+
+
+def _git(repo, *args):
+    subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True,
+                   env={**__import__("os").environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
+
+
+def _make_repo(home):
+    repo = home / "works/app"
+    (repo / ".claude").mkdir(parents=True)
+    _git(repo, "init", "-q")
+    (repo / "CLAUDE.md").write_text("# tracked\n")
+    (repo / ".gitignore").write_text(".mcp.json\n")
+    _git(repo, "add", "CLAUDE.md", ".gitignore")
+    _git(repo, "commit", "-q", "-m", "init")
+    (repo / "CLAUDE.local.md").write_text("# local only\n")
+    (repo / ".mcp.json").write_text(json.dumps({"mcpServers": {"x": {"env": {"API_KEY": "sk-" + "g" * 40}}}}))
+    (repo / ".claude/settings.local.json").write_text('{"permissions":{"allow":["Bash(ls)"]}}')
+    # node_modules の中のリポジトリは探さない
+    nm = home / "works/web/node_modules/dep"
+    nm.mkdir(parents=True)
+    _git(nm, "init", "-q")
+    (nm / "CLAUDE.local.md").write_text("x")
+    return repo
+
+
+def test_project_files_only_untracked(home):
+    from relic_backup import discover
+    repo = _make_repo(home)
+    cfg = config.load()
+    cfg["projects"] = {"roots": ["~/works"], "max_depth": 4}
+    assert config.validate(cfg) == []
+    found = discover.project_files(cfg, fresh=True)
+    flat = {Path(p).relative_to(repo).as_posix() for ps in found.values() for p in ps if p.startswith(str(repo))}
+    assert flat == {"CLAUDE.local.md", ".mcp.json", ".claude/settings.local.json"}   # Git に入っている CLAUDE.md は対象外
+    assert all("node_modules" not in p for ps in found.values() for p in ps)
+    assert {Path(p).name for p in found["redact"]} == {".mcp.json", "settings.local.json"}
+    plan = runner.build_plan(cfg, lambda m: None)
+    assert "projects" in plan.tools
+    assert any(str(a).endswith("/.mcp.json") and n == 1 for a, _, n in plan.redacted)
+    assert any(str(p).endswith("/CLAUDE.local.md") for p in plan.includes)
+    cfg["projects"] = {"roots": ["works", "/"], "max_depth": 20}
+    errs = " / ".join(config.validate(cfg))
+    assert "/ か ~ から" in errs and "/ は指定できない" in errs and "深さ" in errs
+
+
+def test_referenced_scripts(home):
+    from relic_backup import discover
+    (home / "bin").mkdir()
+    (home / "bin/status.sh").write_text("#!/bin/sh\necho hi\n")
+    (home / ".claude/hooks").mkdir(parents=True, exist_ok=True)
+    (home / ".claude/hooks/pre.sh").write_text("#!/bin/sh\n")
+    (home / ".claude/settings.json").write_text(json.dumps({
+        "statusLine": {"type": "command", "command": "bash ~/bin/status.sh --short"},
+        "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
+            {"type": "command", "command": "$HOME/.claude/hooks/pre.sh"},
+            {"type": "command", "command": "/usr/bin/true"}]}]},
+    }))
+    refs = discover.referenced_scripts("claude-code")
+    assert str(home / "bin/status.sh") in refs and "/usr/bin/true" not in refs
+    prof = __import__("relic_backup.profiles", fromlist=["all_profiles"]).all_profiles({})["claude-code"]
+    hooks = [str(p) for p in prof.resolve("hooks")]
+    assert str(home / "bin/status.sh") in hooks
+    assert hooks.count(str(home / ".claude/hooks")) == 1 and str(home / ".claude/hooks/pre.sh") not in hooks
+
+
+def test_inventory(home, monkeypatch):
+    from relic_backup import discover
+    monkeypatch.setattr(discover, "INVENTORY_COMMANDS", [("echo", ["echo", "pkg 1.0"]), ("missing", ["no-such-cmd-xyz"])])
+    text = discover.inventory_text()
+    assert "## echo\npkg 1.0" in text and "missing" not in text
+    cfg = config.load()
+    plan = runner.build_plan(cfg, lambda m: None)
+    assert any(str(p).endswith("inventory.txt") for p in plan.includes)
+    cfg["inventory"] = {"enabled": False}
+    plan = runner.build_plan(cfg, lambda m: None)
+    assert not any(str(p).endswith("inventory.txt") for p in plan.includes)
+
+
+@pytest.mark.skipif(not HAS_RESTIC, reason="restic が必要")
+def test_restore_projects_and_inventory(home, tmp_path, monkeypatch):
+    from relic_backup import discover
+    monkeypatch.setattr(discover, "INVENTORY_COMMANDS", [("echo", ["echo", "pkg 1.0"])])
+    repo = _make_repo(home)
+    pw = tmp_path / "pw"
+    pw.write_text("test-password")
+    cfg = config.load()
+    cfg["destinations"] = [{"name": "t", "type": "local", "repository": str(tmp_path / "repo"), "password": f"file:{pw}"}]
+    cfg["projects"] = {"roots": ["~/works"], "max_depth": 4}
+    runner.init_dest(cfg, "t")
+    assert all(r["ok"] for r in runner.save(cfg))
+    out = tmp_path / "out"
+    runner.restore(cfg, "projects", out)
+    got = out / str(repo).lstrip("/")
+    assert (got / "CLAUDE.local.md").read_text() == "# local only\n"
+    assert not (got / "CLAUDE.md").exists()          # Git に入っているものは保存していない
+    red = list(out.rglob(".mcp.json"))
+    assert red and "sk-" not in red[0].read_text()   # キーを伏せたコピー
+    out2 = tmp_path / "out2"
+    runner.restore(cfg, "inventory", out2)
+    assert "pkg 1.0" in next(out2.rglob("inventory.txt")).read_text()

@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-07
+
+### Added
+- Project AI files: `[projects] roots` / `max_depth`. Finds Git repositories under the roots and saves AI files that Git does not track (`CLAUDE.local.md`, `.claude/settings.local.json`, gitignored `.mcp.json`, `.cursor/`, `.kiro/`, `.serena/`, …). Files that often contain keys are redacted. Shown as the tool `projects`; `relic restore projects` restores the roots.
+- Scripts referenced by Claude Code's statusLine / hooks and Codex's notify are included automatically (kind: hooks).
+- Installed tools inventory (`inventory.txt`: brew, npm, pnpm, bun, uv, pipx, cargo, apt, snap, VS Code / Cursor extensions, Ollama models). `[inventory] enabled`, `relic restore inventory`.
+- Web UI and TUI settings for project roots, depth and the inventory. `relic scan` shows both settings.
+- Guide: section 10.
+
 ## [0.1.2] - 2026-12-07
 
 ### Added
@@ -53,7 +62,8 @@ All notable changes to this project are documented here. The format is based on 
 - Scheduled runs: systemd user timer on Linux, launchd on macOS.
 - Tests (pytest; real backup/restore when restic is installed) and CI on Ubuntu and macOS.
 
-[Unreleased]: https://github.com/zephel01/relic-backup/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/zephel01/relic-backup/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/zephel01/relic-backup/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/zephel01/relic-backup/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/zephel01/relic-backup/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/zephel01/relic-backup/releases/tag/v0.1.0
