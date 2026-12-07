@@ -92,6 +92,12 @@ class RelicTUI(App):
                         yield Button("追加", id="e-add")
                         yield Button("この内容で更新", id="e-update")
                         yield Button("削除", id="e-del", variant="error")
+                yield Static("プロジェクト内の AI ファイル（Git に入っていないもの）を探す場所。カンマ区切り。例: ~/works",
+                             classes="hint")
+                with Horizontal(classes="row"):
+                    yield Input(placeholder="~/works, ~/workspace", id="p-roots")
+                    yield Input(placeholder="深さ 4", id="p-depth")
+                    yield Checkbox("入れているツールの一覧も保存", id="inv-enabled", value=True)
             with TabPane("保存先", id="tab-dests"):
                 yield Static("パスワードと鍵は op://… / file:… / env:… で参照する。", classes="hint")
                 yield DataTable(id="dests", cursor_type="row")
@@ -151,6 +157,7 @@ class RelicTUI(App):
     def refresh_all(self) -> None:
         self.refresh_tools()
         self.refresh_extras()
+        self.refresh_projects()
         self.refresh_dests()
         self.refresh_sched()
         self.refresh_status()
@@ -234,6 +241,17 @@ class RelicTUI(App):
             size = human(sum(v["size"] for v in st.items.values())) if st and st.extra and st.installed else "-"
             t.add_row(x.get("name", ""), "●" if x.get("enabled", True) else "・", "●" if x.get("redact") else "・",
                       x.get("path", ""), size, ", ".join(x.get("exclude", []) or []), key=str(i))
+
+    def refresh_projects(self) -> None:
+        pc = self.cfg.setdefault("projects", {"roots": [], "max_depth": 4})
+        self.query_one("#p-roots", Input).value = ", ".join(pc.get("roots", []))
+        self.query_one("#p-depth", Input).value = str(pc.get("max_depth", 4))
+        self.query_one("#inv-enabled", Checkbox).value = (self.cfg.get("inventory", {}) or {}).get("enabled", True)
+
+    @on(Checkbox.Changed, "#inv-enabled")
+    def inv_changed(self, ev: Checkbox.Changed) -> None:
+        self.cfg.setdefault("inventory", {})["enabled"] = ev.value
+        self.refresh_status()
 
     def _extra_form(self) -> dict:
         exc = [v.strip() for v in self.query_one("#e-exclude", Input).value.split(",") if v.strip()]
@@ -377,6 +395,13 @@ class RelicTUI(App):
     def input_changed(self, ev: Input.Changed) -> None:
         if ev.input.id == "s-time":
             self.cfg["schedule"]["time"] = ev.value
+        elif ev.input.id == "p-roots":
+            self.cfg.setdefault("projects", {})["roots"] = [v.strip() for v in ev.value.split(",") if v.strip()]
+        elif ev.input.id == "p-depth":
+            try:
+                self.cfg.setdefault("projects", {})["max_depth"] = int(ev.value)
+            except ValueError:
+                return
         elif ev.input.id and ev.input.id.startswith("k-"):
             try:
                 self.cfg["retention"][ev.input.id[2:]] = int(ev.value)

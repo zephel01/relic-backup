@@ -38,6 +38,15 @@
     <p class="hint">ツールの定義にないファイルやフォルダ（自作のスクリプト、定義のない AI ツールの設定など）を追加する。認証情報の除外と秘密の検査はここにも効く。/ やホームフォルダ全体は指定できない。</p>
     <div id="extras"></div>
     <div class="row"><button id="add-extra" class="ghost">＋ パスを追加</button></div>
+    <h3 class="sect">プロジェクト内の AI ファイル</h3>
+    <p class="hint">指定したフォルダの下の Git リポジトリから、Git に入っていない AI 用ファイル（CLAUDE.local.md、.claude/settings.local.json、gitignore した .mcp.json など）を集める。Git に入っているものは GitHub にあるので対象外。キーが入りやすい設定は伏せて保存する。</p>
+    <div class="card">
+      <div class="dest">
+        <label class="wide">探す場所（1行に1つ。例: ~/works）<textarea id="proj-roots"></textarea></label>
+        <label>深さ（1〜8）<input type="number" min="1" max="8" id="proj-depth"></label>
+        <label class="inline wide"><input type="checkbox" id="inv-enabled"> 入れているツールの一覧（brew・npm・uv など）も保存する</label>
+      </div>
+    </div>
   </section>
 
   <section id="tab-dests" class="tab">

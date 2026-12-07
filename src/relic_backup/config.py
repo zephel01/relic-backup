@@ -19,6 +19,8 @@ DEFAULT: dict[str, Any] = {
     "retention": {"daily": 14, "weekly": 8, "monthly": 12},
     "schedule": {"enabled": False, "time": "03:45"},
     "check": {"read_subset": "5%", "restore_test_files": 10},
+    "projects": {"roots": [], "max_depth": 4},
+    "inventory": {"enabled": True},
     "tools": {},
     "destinations": [],
     "extra": [],
@@ -71,6 +73,7 @@ def validate(cfg: dict[str, Any]) -> list[str]:
             errs.append(f"保存先 {label}: パスワードは op://… / file:… / env:… で指定する")
     errs += _validate_tools(cfg)
     errs += _validate_extra(cfg)
+    errs += _validate_projects(cfg)
     t = str(cfg.get("schedule", {}).get("time", ""))
     if len(t) != 5 or t[2] != ":" or not (t[:2].isdigit() and t[3:].isdigit()) or int(t[:2]) > 23 or int(t[3:]) > 59:
         errs.append("スケジュールの時刻は HH:MM で指定する")
@@ -105,7 +108,7 @@ def _validate_extra(cfg: dict[str, Any]) -> list[str]:
             errs.append(f"追加のパス {label}: 名前がない")
         elif name in names:
             errs.append(f"追加のパス {label}: 名前が重複している")
-        elif name in builtin:
+        elif name in builtin or name in ("projects", "inventory"):
             errs.append(f"追加のパス {label}: ツールの名前（{name}）とは別の名前にする")
         names.add(name)
         if not path.startswith(("/", "~")):
@@ -119,6 +122,24 @@ def _validate_extra(cfg: dict[str, Any]) -> list[str]:
         exc = e.get("exclude", [])
         if not isinstance(exc, list) or not all(isinstance(x, str) for x in exc):
             errs.append(f"追加のパス {label}: 除外は文字列のリスト")
+    return errs
+
+
+def _validate_projects(cfg: dict[str, Any]) -> list[str]:
+    errs: list[str] = []
+    pc = cfg.get("projects", {}) or {}
+    roots = pc.get("roots", [])
+    if not isinstance(roots, list) or not all(isinstance(x, str) for x in roots):
+        return ["プロジェクトを探す場所は文字列のリスト"]
+    for r in roots:
+        r = r.strip()
+        if not r.startswith(("/", "~")):
+            errs.append(f"プロジェクトを探す場所 {r or '(空)'}: / か ~ から書く")
+        elif r.rstrip("/") == "":
+            errs.append("プロジェクトを探す場所に / は指定できない")
+    d = pc.get("max_depth", 4)
+    if not isinstance(d, int) or not 1 <= d <= 8:
+        errs.append("プロジェクトを探す深さは 1〜8")
     return errs
 
 
@@ -149,7 +170,7 @@ def _key(k: str) -> str:
 
 def dumps(cfg: dict[str, Any]) -> str:
     lines = ["# relic-backup の設定。relic ui / relic tui からも編集できる", ""]
-    for sect in ("general", "retention", "schedule", "check"):
+    for sect in ("general", "retention", "schedule", "check", "projects", "inventory"):
         if sect in cfg:
             lines.append(f"[{sect}]")
             for k, v in cfg[sect].items():
@@ -167,7 +188,8 @@ def dumps(cfg: dict[str, Any]) -> str:
                 lines.append(f"{_key(k)} = {_val(v)}")
             lines.append("")
     extra = {k: v for k, v in cfg.items()
-             if k not in ("general", "retention", "schedule", "check", "tools", "destinations", "extra")}
+             if k not in ("general", "retention", "schedule", "check", "projects", "inventory", "tools",
+                          "destinations", "extra")}
     for k, v in extra.items():
         if isinstance(v, dict):
             lines.append(f"[{_key(k)}]")

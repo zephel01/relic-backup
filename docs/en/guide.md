@@ -2,7 +2,7 @@
 
 How to keep the settings and history of your AI coding tools safe with relic-backup: destinations, passwords and keys, daily operation, and restoring.
 
-- Applies to: v0.1.2
+- Applies to: v0.1.3
 - Command list: [README](../../README.md#quick-start)
 
 > [!NOTE]
@@ -19,6 +19,7 @@ How to keep the settings and history of your AI coding tools safe with relic-bac
 7. [Restoring](#7-restoring)
 8. [Troubleshooting](#8-troubleshooting)
 9. [Choosing content and extra paths](#9-choosing-content-and-extra-paths)
+10. [Project AI files, referenced scripts and inventory](#10-project-ai-files-referenced-scripts-and-inventory)
 
 ---
 
@@ -202,7 +203,7 @@ enabled = true
 4. `<account_id>` is shown on the R2 page of the dashboard.
 
 > [!NOTE]
-> R2 is not covered by restic's official documentation. It is expected to work as S3-compatible but was not tested on real hardware as of v0.1.2. Try `relic init --dest r2` → `relic save --dest r2` → `relic check --dest r2` first.
+> R2 is not covered by restic's official documentation. It is expected to work as S3-compatible but was not tested on real hardware as of v0.1.3. Try `relic init --dest r2` → `relic save --dest r2` → `relic check --dest r2` first.
 
 ## 3. Passwords and keys
 
@@ -442,3 +443,36 @@ enabled = true
 - `/` and your whole home folder are not allowed; narrow the path.
 - `redact = true` works for files only. For configs inside a folder, use a wildcard such as `~/.coderouter/*.yaml`.
 - Restore by name: `relic restore scripts --target ~/restore-scripts`
+
+## 10. Project AI files, referenced scripts and inventory
+
+### Project AI files
+
+Repositories also hold AI files that never reach GitHub: `CLAUDE.local.md`, `.claude/settings.local.json`, a gitignored `.mcp.json`, … When a disk dies the code comes back but these do not. Tell relic where to look and it collects them from the Git repositories below.
+
+```toml
+[projects]
+roots = ["~/works", "~/workspace"]   # where to look; "/" is not allowed
+max_depth = 4                         # how deep to look for repositories (1–8)
+```
+
+- Only files Git does **not** track (untracked or gitignored) are saved. Tracked files are on GitHub already.
+- Files looked for: `CLAUDE.local.md`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules`, `.clinerules`, `.claude/` (skills, agents, commands, hooks, settings), `.mcp.json`, `.cursor/` (rules, mcp.json), `.gemini/`, `.codex/`, `.kiro/` (steering, specs, hooks), `.serena/`, `opencode.json`, Aider config and history, …
+- Files that often contain keys (`.mcp.json`, `.claude/settings*.json`, …) are saved as redacted copies.
+- Folders such as `node_modules` and `.venv`, and repositories nested inside repositories, are skipped.
+- In the UIs this appears as the tool "プロジェクトの AI ファイル" (project AI files); kinds can be switched off as usual.
+- Restore: `relic restore projects --target ~/restore-projects`. On a new machine, set `[projects] roots` first (the roots are restored as a whole).
+
+### Scripts referenced from settings
+
+Scripts called by Claude Code's statusLine / hooks (`settings.json`) and Codex's notify (`config.toml`) are included automatically even outside `~/.claude` (kind: hooks & scripts). Anything under system or package-manager paths (`/usr/`, `/opt/homebrew/`, …) is left out. Check the `hooks` lines in `relic scan -v`.
+
+### Installed tools inventory
+
+Each save writes `inventory.txt` with the lists from brew, npm, pnpm, bun, uv, pipx, cargo, apt, snap, VS Code / Cursor extensions and Ollama models — names and versions only — as a guide for reinstalling.
+
+```bash
+relic restore inventory --target ~/restore-inventory
+```
+
+Turn it off with `[inventory] enabled = false` (or the checkbox in the Web UI).

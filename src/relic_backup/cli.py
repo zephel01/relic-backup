@@ -38,6 +38,10 @@ def cmd_scan(args, cfg) -> int:
                     print(f"    {fit('path' if st.extra else k, 13)}{fit(human(size), 10, '>')}  {path}{on}")
             for p in st.secrets_skipped:
                 print(f"    {fit('除外', 13)}{fit('', 10)}  {p}（認証情報）")
+    roots = (cfg.get("projects", {}) or {}).get("roots", [])
+    print()
+    print("プロジェクト内の AI ファイル: " + ("探す場所 " + ", ".join(roots) if roots else "探さない（[projects] roots で指定）"))
+    print("入れているツールの一覧: " + ("保存する" if (cfg.get("inventory", {}) or {}).get("enabled", True) else "保存しない"))
     return 0
 
 

@@ -128,10 +128,33 @@ def extra_profiles(cfg: dict) -> dict[str, Profile]:
     return out
 
 
-def all_profiles(cfg: dict | None = None) -> dict[str, Profile]:
-    """組み込み・ユーザーの定義と、追加のパス。"""
+PROJECTS = "projects"
+
+
+def all_profiles(cfg: dict | None = None, fresh: bool = False) -> dict[str, Profile]:
+    """組み込み・ユーザーの定義に、設定から参照されているスクリプト、プロジェクト内の AI 用ファイル、追加のパスを足す。"""
+    from . import discover
+    cfg = cfg or {}
     out = load_all()
-    for name, prof in extra_profiles(cfg or {}).items():
+    for name in ("claude-code", "codex"):
+        prof = out.get(name)
+        if not prof:
+            continue
+        home_dir = None
+        if prof.home_env and os.environ.get(prof.home_env):
+            home_dir = Path(os.environ[prof.home_env])
+        refs = [r for r in discover.referenced_scripts(name, home_dir) if not any(
+            r == p or r.startswith(p.rstrip("/") + "/") for k in prof.items() for p in prof.patterns(k))]
+        if refs:
+            prof.raw["hooks"] = list(prof.raw.get("hooks", [])) + refs
+    pc = cfg.get("projects", {}) or {}
+    if pc.get("roots"):
+        found = discover.project_files(cfg, fresh=fresh)
+        out[PROJECTS] = Profile(
+            name=PROJECTS, title="プロジェクトの AI ファイル", verified=True,
+            note="Git に入っていないものだけ。探す場所: " + ", ".join(str(x) for x in pc.get("roots", [])),
+            raw={k: v for k, v in found.items() if v} or {"instructions": []})
+    for name, prof in extra_profiles(cfg).items():
         out.setdefault(name, prof)
     return out
 

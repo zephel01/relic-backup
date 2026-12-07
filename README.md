@@ -41,6 +41,8 @@ When a dev machine's disk dies, your code is still on GitHub, but your agent ins
 ## Highlights
 
 - **Finds installed tools** — choose settings and history for each tool, and switch off individual kinds of content (instructions, skills, agents, hooks, plugins, other settings, keyed settings, history).
+- **Project AI files** — collects files that Git does not track (`CLAUDE.local.md`, `.claude/settings.local.json`, a gitignored `.mcp.json`, …) from repositories under folders you choose.
+- **Referenced scripts and inventory** — scripts called by Claude Code's statusLine / hooks and Codex's notify are included automatically; a list of tools installed with brew, npm, uv, … is saved too.
 - **Extra paths** — add files or folders that no tool profile covers (your own scripts, tools without a profile), with exclude patterns.
 - **Never stores credentials** — `.credentials.json`, `auth.json`, OAuth tokens and the like are always excluded, whatever you select.
 - **Redacts keys** — config files that mix in API keys (`~/.claude.json`, Grok's `user-settings.json`, …) are saved as copies with keys replaced by `***REDACTED-BY-RELIC***`. Numbers such as `max_tokens` and `$ENV` / `op://` references are kept.
@@ -73,8 +75,8 @@ sudo apt install restic        # Ubuntu
 brew install restic            # macOS
 
 # relic (add [tui] for the terminal UI)
-uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.2"
-# or: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.2"
+uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.3"
+# or: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.3"
 
 relic --version
 ```
@@ -143,6 +145,9 @@ enabled = true
 config = true
 history = true
 skip = ["plugins"]          # kinds of content to leave out (optional)
+
+[projects]                  # where to look for untracked AI files (optional)
+roots = ["~/works"]
 
 [[extra]]                   # extra paths (optional)
 name = "scripts"
