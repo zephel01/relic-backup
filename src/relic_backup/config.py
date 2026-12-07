@@ -21,6 +21,7 @@ DEFAULT: dict[str, Any] = {
     "check": {"read_subset": "5%", "restore_test_files": 10},
     "tools": {},
     "destinations": [],
+    "extra": [],
 }
 
 DEST_TYPES = ("local", "sftp", "s3", "b2", "rest")
@@ -68,6 +69,8 @@ def validate(cfg: dict[str, Any]) -> list[str]:
         pw = d.get("password", "")
         if not pw or not str(pw).startswith(("op://", "file:", "env:")):
             errs.append(f"保存先 {label}: パスワードは op://… / file:… / env:… で指定する")
+    errs += _validate_tools(cfg)
+    errs += _validate_extra(cfg)
     t = str(cfg.get("schedule", {}).get("time", ""))
     if len(t) != 5 or t[2] != ":" or not (t[:2].isdigit() and t[3:].isdigit()) or int(t[:2]) > 23 or int(t[3:]) > 59:
         errs.append("スケジュールの時刻は HH:MM で指定する")
@@ -75,6 +78,47 @@ def validate(cfg: dict[str, Any]) -> list[str]:
         v = cfg.get("retention", {}).get(k)
         if not isinstance(v, int) or v < 0:
             errs.append(f"世代数 {k} は 0 以上の整数")
+    return errs
+
+
+def _validate_tools(cfg: dict[str, Any]) -> list[str]:
+    from .profiles import ITEM_KEYS
+    errs = []
+    for name, t in (cfg.get("tools") or {}).items():
+        skip = t.get("skip", [])
+        if not isinstance(skip, list) or any(x not in ITEM_KEYS for x in skip):
+            errs.append(f"ツール {name}: skip は {', '.join(ITEM_KEYS)} の中から選ぶ")
+    return errs
+
+
+def _validate_extra(cfg: dict[str, Any]) -> list[str]:
+    from .profiles import load_all
+    errs: list[str] = []
+    builtin = set(load_all())
+    names: set[str] = set()
+    home = str(paths.home()).rstrip("/")
+    for i, e in enumerate(cfg.get("extra", []) or []):
+        name = str(e.get("name", "")).strip()
+        label = name or f"#{i + 1}"
+        path = str(e.get("path", "")).strip()
+        if not name:
+            errs.append(f"追加のパス {label}: 名前がない")
+        elif name in names:
+            errs.append(f"追加のパス {label}: 名前が重複している")
+        elif name in builtin:
+            errs.append(f"追加のパス {label}: ツールの名前（{name}）とは別の名前にする")
+        names.add(name)
+        if not path.startswith(("/", "~")):
+            errs.append(f"追加のパス {label}: パスは / か ~ から書く")
+        else:
+            full = (home + path[1:] if path.startswith("~") else path).rstrip("/")
+            if full in ("", home):
+                errs.append(f"追加のパス {label}: / やホームフォルダ全体は指定できない（フォルダを絞る）")
+            elif e.get("redact") and os.path.isdir(full):
+                errs.append(f"追加のパス {label}: キーを伏せるのはファイルだけ（フォルダならワイルドカードで *.yaml などと書く）")
+        exc = e.get("exclude", [])
+        if not isinstance(exc, list) or not all(isinstance(x, str) for x in exc):
+            errs.append(f"追加のパス {label}: 除外は文字列のリスト")
     return errs
 
 
@@ -116,13 +160,14 @@ def dumps(cfg: dict[str, Any]) -> str:
         for k, v in t.items():
             lines.append(f"{_key(k)} = {_val(v)}")
         lines.append("")
-    for d in cfg.get("destinations", []):
-        lines.append("[[destinations]]")
-        for k, v in d.items():
-            lines.append(f"{_key(k)} = {_val(v)}")
-        lines.append("")
+    for arr in ("destinations", "extra"):
+        for d in cfg.get(arr, []) or []:
+            lines.append(f"[[{arr}]]")
+            for k, v in d.items():
+                lines.append(f"{_key(k)} = {_val(v)}")
+            lines.append("")
     extra = {k: v for k, v in cfg.items()
-             if k not in ("general", "retention", "schedule", "check", "tools", "destinations")}
+             if k not in ("general", "retention", "schedule", "check", "tools", "destinations", "extra")}
     for k, v in extra.items():
         if isinstance(v, dict):
             lines.append(f"[{_key(k)}]")

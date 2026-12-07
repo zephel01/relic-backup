@@ -28,12 +28,16 @@
   <div id="banner" class="banner hidden"></div>
 
   <section id="tab-tools" class="tab on">
-    <p class="hint">入っているツールは自動で見つける。設定と履歴は別々に選べる。認証情報（.credentials.json・auth.json など）は選択に関係なく保存しない。</p>
+    <p class="hint">入っているツールは自動で見つける。設定と履歴は別々に選べ、「中身を選ぶ」でスキル・エージェント・フックなどを種類ごとに外せる。認証情報（.credentials.json・auth.json など）は選択に関係なく保存しない。</p>
     <label class="inline"><input type="checkbox" id="show-all"> 入っていないツールも表示</label>
     <table class="tools">
       <thead><tr><th>ツール</th><th>対象</th><th>設定</th><th>履歴</th><th class="num">設定のサイズ</th><th class="num">履歴のサイズ</th><th class="num">伏せて保存</th></tr></thead>
       <tbody id="tools-body"></tbody>
     </table>
+    <h3 class="sect">追加のパス</h3>
+    <p class="hint">ツールの定義にないファイルやフォルダ（自作のスクリプト、定義のない AI ツールの設定など）を追加する。認証情報の除外と秘密の検査はここにも効く。/ やホームフォルダ全体は指定できない。</p>
+    <div id="extras"></div>
+    <div class="row"><button id="add-extra" class="ghost">＋ パスを追加</button></div>
   </section>
 
   <section id="tab-dests" class="tab">

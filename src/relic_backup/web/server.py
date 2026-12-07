@@ -14,9 +14,9 @@ from urllib.parse import parse_qs, urlparse
 
 from .. import __version__, config, runner, schedule
 from .. import paths as P
-from ..profiles import load_all
+from ..profiles import ITEMS, all_profiles
 from ..restic import ResticError
-from ..scan import human, scan_all
+from ..scan import human, scan_all, selected_size
 
 _job: dict[str, Any] = {"running": False, "kind": "", "lines": [], "result": None}
 _job_lock = threading.Lock()
@@ -50,16 +50,21 @@ def _start_job(kind: str, fn) -> bool:
 
 def state() -> dict[str, Any]:
     cfg = config.load()
-    sel = runner.tool_selection(cfg, load_all())
+    profs = all_profiles(cfg)
+    sel = runner.tool_selection(cfg, profs)
     tools = []
-    for st in scan_all():
+    for st in scan_all(cfg):
         d = st.as_dict()
         d["selection"] = sel[st.name]
         d["human"] = {k: human(v) for k, v in st.sizes.items()}
+        for it in d["items"].values():
+            it["human"] = human(it["size"])
+        d["selected_human"] = {k: human(v) for k, v in
+                               selected_size(st, runner.active_items(profs[st.name], sel[st.name])).items()}
         tools.append(d)
     with _job_lock:
         job = {k: (list(v) if isinstance(v, list) else v) for k, v in _job.items()}
-    return {"version": __version__, "config": cfg, "tools": tools, "last_run": runner.last_run(),
+    return {"version": __version__, "config": cfg, "tools": tools, "items": [list(x) for x in ITEMS], "last_run": runner.last_run(),
             "schedule_status": schedule.status(), "job": job, "config_path": str(P.config_file()),
             "errors": config.validate(cfg)}
 

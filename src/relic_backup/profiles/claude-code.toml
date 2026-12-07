@@ -4,10 +4,20 @@ verified = true
 note = "~/.claude.json は MCP の設定などを含むので、キーを伏せたコピーを保存する"
 
 [paths]
-config = ["~/.claude/settings.json", "~/.claude/CLAUDE.md", "~/.claude/agents", "~/.claude/commands",
-          "~/.claude/skills", "~/.claude/hooks", "~/.claude/output-styles", "~/.claude/plugins/*.json"]
-history = ["~/.claude/projects", "~/.claude/history.jsonl", "~/.claude/todos"]
+instructions = ["~/.claude/CLAUDE.md"]
+skills = ["~/.claude/skills"]
+agents = ["~/.claude/agents", "~/.claude/commands"]
+hooks = ["~/.claude/hooks"]
+plugins = ["~/.claude/plugins/*.json"]
+settings = ["~/.claude/settings.json", "~/.claude/output-styles"]
 redact = ["~/.claude.json"]
+history = ["~/.claude/projects", "~/.claude/history.jsonl", "~/.claude/todos"]
 secrets = ["~/.claude/.credentials.json"]
-exclude = ["~/.claude/shell-snapshots", "~/.claude/statsig", "~/.claude/ide", "~/.claude/plugins/marketplaces",
-           "~/.claude/plugins/cache", "~/.claude/plugins/*cache*.json"]
+exclude = [
+    "~/.claude/shell-snapshots",
+    "~/.claude/statsig",
+    "~/.claude/ide",
+    "~/.claude/plugins/marketplaces",
+    "~/.claude/plugins/cache",
+    "~/.claude/plugins/*cache*.json",
+]

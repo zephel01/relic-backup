@@ -4,6 +4,6 @@ verified = true
 note = "モデル本体は対象外"
 
 [paths]
-config = ["~/.lmstudio/config-presets", "~/.lmstudio/settings.json"]
+settings = ["~/.lmstudio/config-presets", "~/.lmstudio/settings.json"]
 history = ["~/.lmstudio/conversations"]
 exclude = ["~/.lmstudio/models", "~/.lmstudio/.internal"]

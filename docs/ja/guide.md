@@ -2,7 +2,7 @@
 
 relic-backup で、AI コーディングツールの設定と履歴を「なくならない形」で残すための手順。保存先の書き方、パスワードと鍵の扱い、毎日の運用、取り出し方までをまとめる。
 
-- 対象バージョン: v0.1.1
+- 対象バージョン: v0.1.2
 - コマンドの一覧は [README](../../README.ja.md#使い方)
 
 ## 目次
@@ -15,6 +15,7 @@ relic-backup で、AI コーディングツールの設定と履歴を「なく�
 6. [確認（check）](#6-確認check)
 7. [取り出し（restore）](#7-取り出しrestore)
 8. [困ったとき](#8-困ったとき)
+9. [保存する中身の選び方と追加のパス](#9-保存する中身の選び方と追加のパス)
 
 ---
 
@@ -198,7 +199,7 @@ enabled = true
 4. `<account_id>` はダッシュボードの R2 の画面に出ている。
 
 > [!NOTE]
-> R2 は restic の公式ドキュメントには載っていない。S3 互換として動く想定で、v0.1.1 の時点では実機で確かめていない。最初は `relic init --dest r2` → `relic save --dest r2` → `relic check --dest r2` の順で動作を確かめる。
+> R2 は restic の公式ドキュメントには載っていない。S3 互換として動く想定で、v0.1.2 の時点では実機で確かめていない。最初は `relic init --dest r2` → `relic save --dest r2` → `relic check --dest r2` の順で動作を確かめる。
 
 ## 3. パスワードと鍵の管理
 
@@ -264,6 +265,7 @@ relic check                   # 取り出しテストまで通ることを確認
 
 - 保存先を1つだけ試すときは `--dest <name>` を付ける（`relic init --dest r2`、`relic save --dest r2`）。
 - 特定のツールだけ保存するときは `--tool <name>`（`relic save --tool claude-code`）。
+- スキルだけ外す、自作のスクリプトを足す、といった調整は [9章](#9-保存する中身の選び方と追加のパス)。
 - 結果は Web の「ログ」タブ、または `~/.local/state/relic/relic.log` に残る。
 
 ## 5. 定期実行と世代管理
@@ -378,3 +380,64 @@ restic restore <snapshot-id> --target ~/restore-all --include '/home/olduser/.cl
 | Web 画面が開かない（サーバー上） | 127.0.0.1 だけで待ち受けている | `ssh -L 8765:127.0.0.1:8765 <server>` でトンネルするか、`relic tui` |
 
 ログ: `~/.local/state/relic/relic.log`（macOS の定期実行は `launchd.log` も）。最後の実行結果は `last-run.json`。
+
+## 9. 保存する中身の選び方と追加のパス
+
+### 中身の種類
+
+ツールの中身は次の種類に分かれていて、ツールごとに外せる。
+
+| 種類（`skip` に書く名前） | 中身の例 |
+|---|---|
+| 指示ファイル（`instructions`） | CLAUDE.md・AGENTS.md・GEMINI.md、Cline / Cursor のルール |
+| スキル（`skills`） | `~/.claude/skills`、`~/.codex/skills`、`~/.grok/skills` |
+| エージェント・コマンド（`agents`） | `~/.claude/agents`・`commands`、Codex の prompts、Cline の Workflows |
+| フック・スクリプト（`hooks`） | `~/.claude/hooks`、Codex の hooks.json |
+| プラグイン・拡張（`plugins`） | Claude Code のプラグイン一覧、Gemini CLI の extensions |
+| その他の設定（`settings`） | settings.json、config.toml など |
+| キーを含む設定（`redact`） | `~/.claude.json`、MCP の設定など。キーを伏せたコピーを保存する |
+| 履歴（`history`） | セッション・会話の履歴 |
+
+- Web 画面：ツールの行の「中身を選ぶ」を開き、外したい種類のチェックを外す。
+- TUI：ツールの表で行を選び、下の表に Tab で移って space か Enter で切り替える。
+- 設定ファイル：`skip` に書く。
+
+```toml
+[tools.claude-code]
+enabled = true
+config = true      # 履歴以外をまとめて切り替える
+history = true
+skip = ["plugins", "agents"]
+```
+
+`relic scan -v` で、種類ごとのサイズとパス、外している種類（「（外す）」）が見える。
+
+### 追加のパス
+
+ツールの定義にないファイルやフォルダを足す。自作のスクリプト、定義のない AI ツールの設定（`~/.kiro`、`~/.codeium/windsurf` など）、MCP サーバーの設定などに使う。
+
+```toml
+[[extra]]
+name = "scripts"                    # ツールの名前とは別にする
+path = "~/scripts"                  # ファイル・フォルダ・ワイルドカード
+exclude = ["node_modules", ".venv", "*.log"]
+enabled = true
+
+[[extra]]
+name = "kiro"
+path = "~/.kiro"
+exclude = ["extensions"]
+enabled = true
+
+[[extra]]
+name = "windsurf-mcp"
+path = "~/.codeium/windsurf/mcp_config.json"
+redact = true                       # キーを伏せたコピーを保存する（ファイルだけ）
+enabled = true
+```
+
+- `exclude` のうち `/` や `~` で始まらないものは、そのパスの下だけに効く。他のツールの保存対象には影響しない。
+- 認証情報のファイル（`.credentials.json`・`auth.json`・`*.pem` など）は、追加のパスの中でも保存しない。秘密らしい値の検査もかかる。
+- `/` とホームフォルダ全体は指定できない。範囲を絞る。
+- `redact = true` はファイルだけ。フォルダの中の設定を伏せたいときは `~/.coderouter/*.yaml` のようにワイルドカードで書く。
+- 取り出しは名前で行う：`relic restore scripts --target ~/restore-scripts`

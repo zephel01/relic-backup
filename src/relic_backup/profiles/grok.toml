@@ -6,9 +6,11 @@ home_default = "~/.grok"
 note = "user-settings.json と config.toml には API キーが入ることがあるので、キーを伏せたコピーを保存する"
 
 [paths]
-config = ["$HOME_DIR/settings.json", "$HOME_DIR/settings.toml", "$HOME_DIR/GROK.md",
-          "$HOME_DIR/skills", "$HOME_DIR/plugins", "$HOME_DIR/workspace-trust.json"]
-history = ["$HOME_DIR/sessions"]
+instructions = ["$HOME_DIR/GROK.md"]
+skills = ["$HOME_DIR/skills"]
+plugins = ["$HOME_DIR/plugins"]
+settings = ["$HOME_DIR/settings.json", "$HOME_DIR/settings.toml", "$HOME_DIR/workspace-trust.json"]
 redact = ["$HOME_DIR/user-settings.json", "$HOME_DIR/config.toml"]
+history = ["$HOME_DIR/sessions"]
 secrets = ["$HOME_DIR/auth.json", "$HOME_DIR/auth"]
 exclude = ["$HOME_DIR/logs", "$HOME_DIR/log"]

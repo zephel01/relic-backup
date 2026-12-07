@@ -3,8 +3,13 @@ title = "Cline（VS Code 拡張）"
 verified = true
 
 [paths]
-config = ["~/Documents/Cline/Rules", "~/Documents/Cline/Workflows", "~/.cline/rules"]
-history = ["~/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/tasks",
-           "~/.config/Code/User/globalStorage/saoudrizwan.claude-dev/tasks"]
-redact = ["~/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json",
-          "~/.config/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json"]
+instructions = ["~/Documents/Cline/Rules", "~/.cline/rules"]
+agents = ["~/Documents/Cline/Workflows"]
+redact = [
+    "~/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json",
+    "~/.config/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json",
+]
+history = [
+    "~/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/tasks",
+    "~/.config/Code/User/globalStorage/saoudrizwan.claude-dev/tasks",
+]

@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from . import paths as P
-from .profiles import Profile, load_all
+from .profiles import ITEM_KEYS, Profile, all_profiles
 from .restic import Repo, ResticError
 from .secrets import SECRET_GLOBS, scan_paths, write_redacted_copy
 
@@ -57,17 +57,33 @@ def host_label(cfg: dict[str, Any]) -> str:
     return cfg.get("general", {}).get("host_label") or socket.gethostname()
 
 
-def tool_selection(cfg: dict[str, Any], profiles: dict[str, Profile]) -> dict[str, dict[str, bool]]:
-    """設定に無いツールは「入っていれば対象・設定と履歴の両方」とみなす。"""
-    out = {}
+def tool_selection(cfg: dict[str, Any], profiles: dict[str, Profile]) -> dict[str, dict[str, Any]]:
+    """設定に無いツールは「入っていれば対象・中身は全部」とみなす。
+    config / history は大きなスイッチ、skip は外す中身の種類（ITEM_KEYS）。"""
+    extras = {str(e.get("name", "")): e for e in cfg.get("extra", []) or []}
+    out: dict[str, dict[str, Any]] = {}
     for name, prof in profiles.items():
+        if prof.extra:
+            out[name] = {"enabled": bool(extras.get(name, {}).get("enabled", True)), "config": True,
+                         "history": False, "skip": []}
+            continue
         t = cfg.get("tools", {}).get(name)
         if t is None:
-            out[name] = {"enabled": prof.installed(), "config": True, "history": True}
+            out[name] = {"enabled": prof.installed(), "config": True, "history": True, "skip": []}
         else:
             out[name] = {"enabled": bool(t.get("enabled", True)), "config": bool(t.get("config", True)),
-                         "history": bool(t.get("history", True))}
+                         "history": bool(t.get("history", True)),
+                         "skip": [x for x in t.get("skip", []) if x in ITEM_KEYS]}
     return out
+
+
+def active_items(prof: Profile, s: dict[str, Any]) -> list[str]:
+    """選択に従って、保存する中身の種類を返す。"""
+    if not s.get("enabled"):
+        return []
+    skip = set(s.get("skip", []))
+    return [k for k in prof.items()
+            if k not in skip and (s.get("history") if k == "history" else s.get("config"))]
 
 
 @dataclass
@@ -80,7 +96,7 @@ class Plan:
 
 
 def build_plan(cfg: dict[str, Any], log: Log, only: list[str] | None = None) -> Plan:
-    profiles = load_all()
+    profiles = all_profiles(cfg)
     sel = tool_selection(cfg, profiles)
     staging = P.staging_dir()
     if staging.exists():
@@ -92,13 +108,16 @@ def build_plan(cfg: dict[str, Any], log: Log, only: list[str] | None = None) -> 
         if not s["enabled"] or (only and name not in only):
             continue
         plan.tools.append(name)
-        if s["config"]:
-            plan.includes += prof.resolve("config")
+        for kind in active_items(prof, s):
+            if kind != "redact":
+                plan.includes += prof.resolve(kind)
+                continue
             for src in prof.resolve("redact"):
+                if src.is_dir():
+                    log(f"注意: フォルダはキーを伏せられないので除外した: {src}")
+                    continue
                 dst, n = write_redacted_copy(src, staging / "redacted")
                 plan.redacted.append((src, dst, n))
-        if s["history"]:
-            plan.includes += prof.resolve("history")
         plan.excludes += prof.patterns("exclude")
         plan.excludes += prof.patterns("secrets")
     if plan.redacted:
@@ -258,7 +277,7 @@ def restore(cfg: dict[str, Any], tool: str, target: Path, dest: str | None = Non
             echo: Log | None = None) -> Path:
     """ツール1つ分を target に取り出す。元の場所には書き戻さない。"""
     log = make_logger(echo)
-    profiles = load_all()
+    profiles = all_profiles(cfg)
     if tool not in profiles:
         raise ResticError(f"知らないツール: {tool}")
     prof = profiles[tool]
@@ -269,7 +288,7 @@ def restore(cfg: dict[str, Any], tool: str, target: Path, dest: str | None = Non
     target.mkdir(parents=True, exist_ok=True)
     if any(target.iterdir()):
         raise ResticError(f"取り出し先が空ではない: {target}")
-    inc = [p for k in ("config", "history") for p in prof.patterns(k)]
+    inc = [p for k in ITEM_KEYS if k != "redact" for p in prof.patterns(k)]
     staging_red = str(P.staging_dir() / "redacted")
     inc += [staging_red + "/" + p.lstrip("/") for p in prof.patterns("redact")]
     repo.restore(snapshot, target, inc)

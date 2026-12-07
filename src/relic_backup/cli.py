@@ -8,29 +8,36 @@ from pathlib import Path
 
 from . import __version__, config, runner, schedule
 from .restic import ResticError
-from .scan import fit, human, redact_label, scan_all
+from .scan import fit, human, redact_label, scan_all, selected_size
 
 
 def cmd_scan(args, cfg) -> int:
-    from .profiles import load_all
-    sel = runner.tool_selection(cfg, load_all())
+    from .profiles import ITEM_LABELS, all_profiles
+    profs = all_profiles(cfg)
+    sel = runner.tool_selection(cfg, profs)
     print(f"{fit('ツール', 32)}{fit('状態', 6)}{fit('設定', 11, '>')}{fit('履歴', 11, '>')}{fit('伏せて保存', 18, '>')}  備考")
-    for st in scan_all():
+    for st in scan_all(cfg):
         if not st.installed and not args.all:
             continue
         s = sel[st.name]
+        active = runner.active_items(profs[st.name], s)
         state = ("対象" if s["enabled"] else "除外") if st.installed else "なし"
         mark = "" if st.verified else "（場所は未確認）"
-        cfgsz = human(st.sizes["config"]) if s["config"] else "-"
-        hissz = human(st.sizes["history"]) if s["history"] else "-"
-        red = redact_label(st.files["redact"], st.sizes["redact"]) if s["config"] else "-"
-        print(f"{fit(st.title, 32)}{fit(state, 6)}{fit(cfgsz, 11, '>')}{fit(hissz, 11, '>')}{fit(red, 18, '>')}  {mark}")
+        skipped = [k for k in st.items if k not in active] if s["enabled"] else []
+        if skipped and s["enabled"]:
+            mark += "（外している: " + "・".join(ITEM_LABELS[k] for k in skipped) + "）"
+        sz = selected_size(st, active)
+        cfgsz = human(sz["config"]) if any(k not in ("history", "redact") for k in active) else "-"
+        hissz = human(sz["history"]) if "history" in active else "-"
+        red = redact_label(st.files["redact"], sz["redact"]) if "redact" in active else "-"
+        print(f"{fit(st.title, 32)}{fit(state, 6)}{fit(cfgsz, 11, '>')}{fit(hissz, 11, '>')}{fit(red, 18, '>')}  {mark}".rstrip())
         if args.verbose:
-            for k, ps in st.paths.items():
-                for p in ps:
-                    print(f"    {k:<8}{p}")
+            for k, it in st.items.items():
+                on = "" if k in active else "（外す）"
+                for path, size in it["paths"]:
+                    print(f"    {fit('path' if st.extra else k, 13)}{fit(human(size), 10, '>')}  {path}{on}")
             for p in st.secrets_skipped:
-                print(f"    除外    {p}（認証情報）")
+                print(f"    {fit('除外', 13)}{fit('', 10)}  {p}（認証情報）")
     return 0
 
 

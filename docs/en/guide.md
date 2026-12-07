@@ -2,7 +2,7 @@
 
 How to keep the settings and history of your AI coding tools safe with relic-backup: destinations, passwords and keys, daily operation, and restoring.
 
-- Applies to: v0.1.1
+- Applies to: v0.1.2
 - Command list: [README](../../README.md#quick-start)
 
 > [!NOTE]
@@ -18,6 +18,7 @@ How to keep the settings and history of your AI coding tools safe with relic-bac
 6. [Verifying (check)](#6-verifying-check)
 7. [Restoring](#7-restoring)
 8. [Troubleshooting](#8-troubleshooting)
+9. [Choosing content and extra paths](#9-choosing-content-and-extra-paths)
 
 ---
 
@@ -201,7 +202,7 @@ enabled = true
 4. `<account_id>` is shown on the R2 page of the dashboard.
 
 > [!NOTE]
-> R2 is not covered by restic's official documentation. It is expected to work as S3-compatible but was not tested on real hardware as of v0.1.1. Try `relic init --dest r2` → `relic save --dest r2` → `relic check --dest r2` first.
+> R2 is not covered by restic's official documentation. It is expected to work as S3-compatible but was not tested on real hardware as of v0.1.2. Try `relic init --dest r2` → `relic save --dest r2` → `relic check --dest r2` first.
 
 ## 3. Passwords and keys
 
@@ -267,6 +268,7 @@ relic check                   # make sure the restore test passes
 
 - Try one destination with `--dest <name>` (`relic init --dest r2`, `relic save --dest r2`).
 - Save only some tools with `--tool <name>` (`relic save --tool claude-code`).
+- To leave out skills, add your own scripts and so on, see [section 9](#9-choosing-content-and-extra-paths).
 - Results are in the Web UI's log tab and in `~/.local/state/relic/relic.log`.
 
 ## 5. Scheduling and retention
@@ -379,3 +381,64 @@ For cloud destinations, also `export` the variables from `env` (`AWS_ACCESS_KEY_
 | Web UI does not open (on a server) | It listens on 127.0.0.1 only | `ssh -L 8765:127.0.0.1:8765 <server>`, or use `relic tui` |
 
 Logs: `~/.local/state/relic/relic.log` (plus `launchd.log` for scheduled runs on macOS). Last result: `last-run.json`.
+
+## 9. Choosing content and extra paths
+
+### Kinds of content
+
+Each tool's content is split into kinds that you can switch off per tool.
+
+| Kind (name used in `skip`) | Examples |
+|---|---|
+| Instructions (`instructions`) | CLAUDE.md, AGENTS.md, GEMINI.md, Cline / Cursor rules |
+| Skills (`skills`) | `~/.claude/skills`, `~/.codex/skills`, `~/.grok/skills` |
+| Agents & commands (`agents`) | `~/.claude/agents` and `commands`, Codex prompts, Cline workflows |
+| Hooks & scripts (`hooks`) | `~/.claude/hooks`, Codex hooks.json |
+| Plugins & extensions (`plugins`) | Claude Code plugin lists, Gemini CLI extensions |
+| Other settings (`settings`) | settings.json, config.toml, … |
+| Settings with keys (`redact`) | `~/.claude.json`, MCP configs, … saved as redacted copies |
+| History (`history`) | Sessions and conversation history |
+
+- Web UI: open "中身を選ぶ" (choose content) on a tool's row and untick the kinds to leave out.
+- TUI: select the tool, move to the lower table with Tab, and toggle with space or Enter.
+- Config file: list them in `skip`.
+
+```toml
+[tools.claude-code]
+enabled = true
+config = true      # switches everything except history
+history = true
+skip = ["plugins", "agents"]
+```
+
+`relic scan -v` shows sizes and paths per kind, and marks left-out kinds with "（外す）".
+
+### Extra paths
+
+Add files or folders that no tool profile covers: your own scripts, tools without a profile (`~/.kiro`, `~/.codeium/windsurf`, …), MCP server configs, and so on.
+
+```toml
+[[extra]]
+name = "scripts"                    # must differ from tool names
+path = "~/scripts"                  # file, folder or wildcard
+exclude = ["node_modules", ".venv", "*.log"]
+enabled = true
+
+[[extra]]
+name = "kiro"
+path = "~/.kiro"
+exclude = ["extensions"]
+enabled = true
+
+[[extra]]
+name = "windsurf-mcp"
+path = "~/.codeium/windsurf/mcp_config.json"
+redact = true                       # save a redacted copy (files only)
+enabled = true
+```
+
+- `exclude` entries that do not start with `/` or `~` apply only under that path; they do not affect other tools.
+- Credential files (`.credentials.json`, `auth.json`, `*.pem`, …) are never saved, even inside extra paths, and the secret scan still runs.
+- `/` and your whole home folder are not allowed; narrow the path.
+- `redact = true` works for files only. For configs inside a folder, use a wildcard such as `~/.coderouter/*.yaml`.
+- Restore by name: `relic restore scripts --target ~/restore-scripts`
