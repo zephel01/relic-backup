@@ -198,3 +198,67 @@ def test_cli_scan(home):
                        env={**__import__("os").environ, "PYTHONPATH": str(Path(__file__).parents[1] / "src")})
     assert r.returncode == 0, r.stderr
     assert "Codex CLI" in r.stdout and "認証情報" in r.stdout
+
+
+def test_scan_table_aligns_wide_titles(home, capsys):
+    from relic_backup import cli
+    from relic_backup.scan import fit, width
+    # 全角を含む長い名前でも表示幅どおりに切って揃える
+    assert width(fit("Cline（VS Code 拡張）", 30)) == 30
+    cut = fit("Grok（Grok Build / grok-cli）とても長い名前のツール", 30)
+    assert width(cut) == 30 and cut.rstrip().endswith("…")
+    (home / ".config/Claude").mkdir(parents=True)
+    (home / ".config/Claude/claude_desktop_config.json").write_text('{"mcpServers":{}}')
+    assert cli.main(["scan"]) == 0
+    lines = [ln for ln in capsys.readouterr().out.splitlines() if ln.strip()]
+    for ln in lines:
+        body = ln.split("  （")[0].rstrip() if "（場所は未確認）" in ln else ln
+        if ln.startswith("ツール"):
+            body = ln[: ln.rindex("  備考")]
+        assert width(body.rstrip()) == 78, ln
+    desktop = next(ln for ln in lines if ln.startswith("Claude Desktop"))
+    assert "1 件 / 17 B" in desktop   # 伏せて保存するファイルのサイズも出す
+
+
+def test_redact_lines_keeps_env_names_and_refs():
+    src = ("providers:\n"
+           "  - name: nim\n"
+           "    api_key_env: NVIDIA_API_KEY\n"
+           "    api_key: nvapi-" + "x" * 40 + "\n"
+           "    base_api_key: ${OPENAI_API_KEY}\n"
+           "    max_tokens: 4096\n")
+    out, n = secrets.redact_text(src, ".yaml")
+    assert n == 1
+    assert "api_key_env: NVIDIA_API_KEY" in out and "${OPENAI_API_KEY}" in out and "max_tokens: 4096" in out
+    assert "nvapi-" not in out and secrets.MASK in out
+
+
+def test_plugin_cache_json_excluded(home):
+    plugins = home / ".claude/plugins"
+    plugins.mkdir(parents=True)
+    (plugins / "installed_plugins.json").write_text("{}")
+    (plugins / "plugin-catalog-cache.json").write_text("{}")
+    (plugins / "plugin-directory-cache-v2.json").write_text("{}")
+    cfg_paths = [p.name for p in load_all()["claude-code"].resolve("config")]
+    assert "installed_plugins.json" in cfg_paths
+    assert not any("cache" in n for n in cfg_paths)
+
+
+def test_coderouter_and_grok_toml_are_redacted(home):
+    (home / ".coderouter").mkdir()
+    (home / ".coderouter/providers.yaml").write_text("api_key: sk-" + "d" * 40 + "\n")
+    (home / ".grok/config.toml").write_text('api_key = "xai-' + "e" * 40 + '"\n')
+    profs = load_all()
+    assert [p.name for p in profs["coderouter"].resolve("redact")] == ["providers.yaml"]
+    assert profs["coderouter"].resolve("config") == []
+    assert "config.toml" in [p.name for p in profs["grok"].resolve("redact")]
+    assert "config.toml" not in [p.name for p in profs["grok"].resolve("config")]
+
+
+def test_dry_run_without_destination(home):
+    logs: list[str] = []
+    assert runner.save(config.load(), dry_run=True, echo=logs.append) == []
+    assert any("伏せて保存:" in m for m in logs)
+    assert any("保存先が未設定" in m for m in logs)
+    with pytest.raises(ResticError):
+        runner.save(config.load())

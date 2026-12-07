@@ -2,7 +2,7 @@
 
 How to keep the settings and history of your AI coding tools safe with relic-backup: destinations, passwords and keys, daily operation, and restoring.
 
-- Applies to: v0.1.0
+- Applies to: v0.1.1
 - Command list: [README](../../README.md#quick-start)
 
 > [!NOTE]
@@ -201,7 +201,7 @@ enabled = true
 4. `<account_id>` is shown on the R2 page of the dashboard.
 
 > [!NOTE]
-> R2 is not covered by restic's official documentation. It is expected to work as S3-compatible but was not tested on real hardware for v0.1.0. Try `relic init --dest r2` → `relic save --dest r2` → `relic check --dest r2` first.
+> R2 is not covered by restic's official documentation. It is expected to work as S3-compatible but was not tested on real hardware as of v0.1.1. Try `relic init --dest r2` → `relic save --dest r2` → `relic check --dest r2` first.
 
 ## 3. Passwords and keys
 

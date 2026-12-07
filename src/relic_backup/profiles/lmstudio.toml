@@ -1,6 +1,6 @@
 name = "lmstudio"
 title = "LM Studio"
-verified = false
+verified = true
 note = "モデル本体は対象外"
 
 [paths]

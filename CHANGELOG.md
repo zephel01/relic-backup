@@ -4,11 +4,24 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
-### Added
-- Backup guide in `docs/ja/guide.md` and `docs/en/guide.md`: destination setup (USB HDD, NAS via NFS/SMB/SFTP/rest-server, S3, S3-compatible, Cloudflare R2, Backblaze B2), passwords and keys, scheduling, retention, check, restore and troubleshooting.
+## [0.1.1] - 2026-12-07
 
 ### Fixed
+- `relic scan`: columns are aligned by display width, so names with full-width characters no longer shift the table; long names are cut with `…`.
+- `relic scan` / Web / TUI: the "伏せて保存" column shows size as well as count (`1 件 / 2.3 KB`). Tools that only have redacted files (Claude Desktop, Crush) no longer look empty.
+- `relic save --dry-run` works without any destination and lists each redacted file with the number of masked values.
+- Claude Code: plugin catalog/directory caches (`~/.claude/plugins/*cache*.json`) are excluded. Glob patterns in `exclude` now also filter `relic scan`.
+- CodeRouter: provider files (`*.yaml`, `*.yml`, `*.toml`) were saved as plain config; they are now saved redacted.
+- Grok: `config.toml` is saved redacted.
+- Redaction keeps values that are only an environment variable name (`api_key_env: NVIDIA_API_KEY`) and `os.environ/...` references.
 - README: cloud keys need delete permission because `relic save` prunes old snapshots; the previous advice to remove it would make saves fail.
+
+### Added
+- Backup guide in `docs/ja/guide.md` and `docs/en/guide.md`: destinations (USB HDD, NAS via NFS/SMB/SFTP/rest-server, S3, S3-compatible, Cloudflare R2, Backblaze B2), passwords and keys, scheduling, retention, check, restore and troubleshooting.
+- Secret value patterns for NVIDIA (`nvapi-`) and Groq (`gsk_`) keys.
+
+### Changed
+- Paths verified on macOS: Cline, CodeRouter, Crush, Cursor, Kimi, LM Studio, Qwen Code.
 
 ## [0.1.0] - 2026-12-07
 
@@ -28,5 +41,6 @@ All notable changes to this project are documented here. The format is based on 
 - Scheduled runs: systemd user timer on Linux, launchd on macOS.
 - Tests (pytest; real backup/restore when restic is installed) and CI on Ubuntu and macOS.
 
-[Unreleased]: https://github.com/zephel01/relic-backup/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/zephel01/relic-backup/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/zephel01/relic-backup/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/zephel01/relic-backup/releases/tag/v0.1.0

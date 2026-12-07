@@ -29,6 +29,8 @@ SECRET_VALUE_RES = [
     re.compile(r"\bAIza[0-9A-Za-z_\-]{30,}"),
     re.compile(r"\b(?:ghp|gho|ghs|ghu)_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{40,}"),
     re.compile(r"\bhf_[A-Za-z0-9]{30,}"),
+    re.compile(r"\bnvapi-[A-Za-z0-9_\-]{20,}"),
+    re.compile(r"\bgsk_[A-Za-z0-9]{20,}"),
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     re.compile(r"\bxox[baprs]-[A-Za-z0-9\-]{10,}"),
     re.compile(r"\btskey-[A-Za-z0-9\-]{20,}"),
@@ -41,7 +43,12 @@ MASK = "***REDACTED-BY-RELIC***"
 
 def _is_reference(v: str) -> bool:
     """環境変数や 1Password の参照は秘密ではないので残す。"""
-    return v.startswith(("$", "op://", "env:", "file:")) or v.strip() == ""
+    v = v.strip()
+    # 環境変数の名前だけを書いた値（api_key_env = "NVIDIA_API_KEY" など）も参照として残す
+    return v.startswith(("$", "op://", "env:", "file:", "os.environ/")) or v == "" or bool(_ENV_NAME_RE.fullmatch(v))
+
+
+_ENV_NAME_RE = re.compile(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+")
 
 
 def looks_secret_value(v: str) -> bool:

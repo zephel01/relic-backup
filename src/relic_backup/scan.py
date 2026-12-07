@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -85,3 +86,25 @@ def human(n: int) -> str:
             return f"{f:.0f} {unit}" if unit == "B" else f"{f:.1f} {unit}"
         f /= 1024
     return f"{n} B"
+
+
+def width(s: str) -> int:
+    """端末での表示幅（全角は2）。"""
+    return sum(2 if unicodedata.east_asian_width(c) in ("W", "F") else 1 for c in s)
+
+
+def fit(s: str, w: int, align: str = "<") -> str:
+    """表示幅 w に収め（はみ出す分は … で切る）、空白で埋める。"""
+    if width(s) > w:
+        out = ""
+        for c in s:
+            if width(out + c) > w - 1:
+                break
+            out += c
+        s = out + "…"
+    pad = " " * max(w - width(s), 0)
+    return s + pad if align == "<" else pad + s
+
+
+def redact_label(n: int, size: int) -> str:
+    return f"{n} 件 / {human(size)}" if n else "-"

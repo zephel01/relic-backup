@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 import glob
 import os
 import tomllib
@@ -38,9 +39,10 @@ class Profile:
     def resolve(self, kind: str) -> list[Path]:
         """kind の対象のうち、実在するものだけを返す。"""
         out: list[Path] = []
+        globs = [e for e in self.patterns("exclude") if any(c in e for c in "*?[")] if kind != "exclude" else []
         for pat in self.raw.get(kind, []):
             for p in self._expand(pat):
-                if p.exists() and p not in out:
+                if p.exists() and p not in out and not any(fnmatch.fnmatch(str(p), g) for g in globs):
                     out.append(p)
         return out
 
