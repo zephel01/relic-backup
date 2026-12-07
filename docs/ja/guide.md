@@ -2,7 +2,7 @@
 
 relic-backup で、AI コーディングツールの設定と履歴を「なくならない形」で残すための手順。保存先の書き方、パスワードと鍵の扱い、毎日の運用、取り出し方までをまとめる。
 
-- 対象バージョン: v0.1.3
+- 対象バージョン: v0.1.4
 - コマンドの一覧は [README](../../README.ja.md#使い方)
 
 ## 目次
@@ -200,7 +200,7 @@ enabled = true
 4. `<account_id>` はダッシュボードの R2 の画面に出ている。
 
 > [!NOTE]
-> R2 は restic の公式ドキュメントには載っていない。S3 互換として動く想定で、v0.1.3 の時点では実機で確かめていない。最初は `relic init --dest r2` → `relic save --dest r2` → `relic check --dest r2` の順で動作を確かめる。
+> R2 は restic の公式ドキュメントには載っていない。S3 互換として動く想定で、v0.1.4 の時点では実機で確かめていない。最初は `relic init --dest r2` → `relic save --dest r2` → `relic check --dest r2` の順で動作を確かめる。
 
 ## 3. パスワードと鍵の管理
 
@@ -464,7 +464,7 @@ max_depth = 4                         # 何階層下までリポジトリを探�
 
 ### 設定から参照されているスクリプト
 
-Claude Code の `settings.json` の statusLine・hooks、Codex の `config.toml` の notify が呼んでいるスクリプトは、`~/.claude` の外にあっても自動で対象にする（中身の種類は「フック・スクリプト」）。`/usr/`・`/opt/homebrew/` などシステムやパッケージ管理の下にあるものは入れない。`relic scan -v` の `hooks` の行で確かめられる。
+Claude Code の `settings.json` の statusLine・hooks、Codex の `config.toml` の notify が呼んでいるスクリプトは、`~/.claude` の外にあっても自動で対象にする（中身の種類は「フック・スクリプト」）。入れるのは自作のスクリプト（`#!` で始まるテキスト、または `.sh`・`.py`・`.js` などの拡張子）だけ。リンクは実体をたどる。アプリの中（`.app`）・`/usr/`・`/opt/`・`/Applications/` などシステムやパッケージ管理の下・バイナリ・1 MB を超えるもの・JSON などのデータは入れない（入れ直せば戻るもの、または設定ではないもの）。`relic scan -v` の `hooks` の行で確かめられる。
 
 ### 入れているツールの一覧
 

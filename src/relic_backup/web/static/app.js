@@ -97,7 +97,7 @@ function renderTools() {
     if (t.extra) continue;
     if (!t.installed && !all) continue;
     const s = C.tools && C.tools[t.name] ? C.tools[t.name] : t.selection;
-    const act = activeItems(t, s);
+    const act = activeItems(t, s).filter((k) => t.items[k].paths.length);   // 見つかった種類だけ
     const itemRows = Object.entries(t.items).map(([k, it]) => {
       const parentOn = s.enabled && (k === "history" ? s.history : s.config);
       return el("li", { class: "item" },
@@ -119,7 +119,7 @@ function renderTools() {
       t.verified ? null : el("span", { class: "badge y", text: "場所は未確認" }),
       t.installed ? null : el("span", { class: "badge", text: "見つからない" }),
       t.note ? el("div", { class: "note", text: t.note }) : null,
-      itemRows.length ? el("details", {}, el("summary", { text: `中身を選ぶ（${act.length}/${itemRows.length}）` }),
+      itemRows.length ? el("details", {}, el("summary", { text: `中身を選ぶ（${activeItems(t, s).length}/${itemRows.length}）` }),
         el("ul", { class: "items" }, ...itemRows, ...skipped)) : null,
     );
     const cb = (key) => el("td", {}, el("input", {

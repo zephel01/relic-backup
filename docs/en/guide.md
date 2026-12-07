@@ -2,7 +2,7 @@
 
 How to keep the settings and history of your AI coding tools safe with relic-backup: destinations, passwords and keys, daily operation, and restoring.
 
-- Applies to: v0.1.3
+- Applies to: v0.1.4
 - Command list: [README](../../README.md#quick-start)
 
 > [!NOTE]
@@ -203,7 +203,7 @@ enabled = true
 4. `<account_id>` is shown on the R2 page of the dashboard.
 
 > [!NOTE]
-> R2 is not covered by restic's official documentation. It is expected to work as S3-compatible but was not tested on real hardware as of v0.1.3. Try `relic init --dest r2` → `relic save --dest r2` → `relic check --dest r2` first.
+> R2 is not covered by restic's official documentation. It is expected to work as S3-compatible but was not tested on real hardware as of v0.1.4. Try `relic init --dest r2` → `relic save --dest r2` → `relic check --dest r2` first.
 
 ## 3. Passwords and keys
 
@@ -465,7 +465,7 @@ max_depth = 4                         # how deep to look for repositories (1–8
 
 ### Scripts referenced from settings
 
-Scripts called by Claude Code's statusLine / hooks (`settings.json`) and Codex's notify (`config.toml`) are included automatically even outside `~/.claude` (kind: hooks & scripts). Anything under system or package-manager paths (`/usr/`, `/opt/homebrew/`, …) is left out. Check the `hooks` lines in `relic scan -v`.
+Scripts called by Claude Code's statusLine / hooks (`settings.json`) and Codex's notify (`config.toml`) are included automatically even outside `~/.claude` (kind: hooks & scripts). Only your own scripts are included (text starting with `#!`, or extensions such as `.sh`, `.py`, `.js`); symlinks are followed to the real file. App bundles (`.app`), system or package-manager paths (`/usr/`, `/opt/`, `/Applications/`, …), binaries, files over 1 MB and data such as JSON are left out. Check the `hooks` lines in `relic scan -v`.
 
 ### Installed tools inventory
 

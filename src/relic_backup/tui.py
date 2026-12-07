@@ -184,12 +184,14 @@ class RelicTUI(App):
             s = self.cfg.get("tools", {}).get(name, sel_all[name])
             act = runner.active_items(profs[name], {**sel_all[name], **s})
             sz = selected_size(st, act)
+            found = [k for k in act if st.items.get(k, {}).get("paths")]
             yes = lambda b: "●" if b else "・"  # noqa: E731
             skipped = [ITEM_LABELS[k] for k in st.items if k not in act] if s["enabled"] else []
             note = ("" if st.verified else "場所は未確認 ") + ("外す: " + "・".join(skipped) + " " if skipped else "") + st.note
             t.add_row(st.title, yes(s["enabled"]), yes(s["config"]), yes(s["history"]),
-                      human(sz["config"]), human(sz["history"]),
-                      redact_label(st.files["redact"], sz["redact"]) if "redact" in act else "-", note[:48], key=name)
+                      human(sz["config"]) if any(k not in ("history", "redact") for k in found) else "-",
+                      human(sz["history"]) if "history" in found else "-",
+                      redact_label(st.files["redact"], sz["redact"]) if "redact" in found else "-", note[:48], key=name)
         if row is not None and t.row_count:
             t.move_cursor(row=min(row, t.row_count - 1))
         self.refresh_items()
