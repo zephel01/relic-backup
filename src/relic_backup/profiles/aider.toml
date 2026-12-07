@@ -1,0 +1,9 @@
+name = "aider"
+title = "Aider"
+verified = true
+note = "会話の履歴は各プロジェクトの .aider.chat.history.md にある（プロジェクト側で管理）"
+
+[paths]
+config = ["~/.aider.model.settings.yml", "~/.aider.model.metadata.json"]
+redact = ["~/.aider.conf.yml"]
+secrets = ["~/.env"]

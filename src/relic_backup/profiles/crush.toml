@@ -1,0 +1,7 @@
+name = "crush"
+title = "Crush"
+verified = false
+
+[paths]
+redact = ["~/.config/crush/crush.json", "~/.local/share/crush/crush.json"]
+history = ["~/.local/share/crush/crush.db"]

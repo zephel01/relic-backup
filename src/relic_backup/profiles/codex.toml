@@ -1,0 +1,12 @@
+name = "codex"
+title = "Codex CLI"
+verified = true
+home_env = "CODEX_HOME"
+home_default = "~/.codex"
+
+[paths]
+config = ["$HOME_DIR/config.toml", "$HOME_DIR/*.config.toml", "$HOME_DIR/AGENTS.md", "$HOME_DIR/hooks.json",
+          "$HOME_DIR/prompts", "$HOME_DIR/skills", "$HOME_DIR/model-catalogs"]
+history = ["$HOME_DIR/history.jsonl", "$HOME_DIR/sessions"]
+secrets = ["$HOME_DIR/auth.json", "$HOME_DIR/.credentials.json"]
+exclude = ["$HOME_DIR/log", "$HOME_DIR/logs"]

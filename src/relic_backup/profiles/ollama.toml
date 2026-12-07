@@ -1,0 +1,9 @@
+name = "ollama"
+title = "Ollama"
+verified = true
+note = "モデル本体は対象外。CLI の入力履歴だけ"
+
+[paths]
+history = ["~/.ollama/history"]
+secrets = ["~/.ollama/id_ed25519"]
+exclude = ["~/.ollama/models"]

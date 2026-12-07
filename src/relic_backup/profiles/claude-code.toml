@@ -1,0 +1,13 @@
+name = "claude-code"
+title = "Claude Code"
+verified = true
+note = "~/.claude.json は MCP の設定などを含むので、キーを伏せたコピーを保存する"
+
+[paths]
+config = ["~/.claude/settings.json", "~/.claude/CLAUDE.md", "~/.claude/agents", "~/.claude/commands",
+          "~/.claude/skills", "~/.claude/hooks", "~/.claude/output-styles", "~/.claude/plugins/*.json"]
+history = ["~/.claude/projects", "~/.claude/history.jsonl", "~/.claude/todos"]
+redact = ["~/.claude.json"]
+secrets = ["~/.claude/.credentials.json"]
+exclude = ["~/.claude/shell-snapshots", "~/.claude/statsig", "~/.claude/ide", "~/.claude/plugins/marketplaces",
+           "~/.claude/plugins/cache"]

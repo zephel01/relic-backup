@@ -1,0 +1,200 @@
+"""偽のホームフォルダに各ツールのファイルを置き、scan → save → restore → check を通す。"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+from relic_backup import config, runner, schedule, secrets
+from relic_backup.profiles import load_all
+from relic_backup.restic import ResticError
+from relic_backup.scan import scan_all
+
+HAS_RESTIC = shutil.which("restic") is not None
+
+
+@pytest.fixture()
+def home(tmp_path, monkeypatch):
+    h = tmp_path / "home"
+    h.mkdir()
+    monkeypatch.setenv("HOME", str(h))
+    monkeypatch.setenv("RELIC_CONFIG_DIR", str(tmp_path / "cfg"))
+    monkeypatch.setenv("RELIC_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.delenv("CODEX_HOME", raising=False)
+    monkeypatch.delenv("GROK_HOME", raising=False)
+    # Claude Code
+    (h / ".claude/projects/p1").mkdir(parents=True)
+    (h / ".claude/projects/p1/s.jsonl").write_text('{"role":"user","text":"hello"}\n')
+    (h / ".claude/settings.json").write_text('{"env":{"ANTHROPIC_BASE_URL":"http://127.0.0.1:8082"}}')
+    (h / ".claude/CLAUDE.md").write_text("# rules\n")
+    (h / ".claude/skills/x").mkdir(parents=True)
+    (h / ".claude/skills/x/SKILL.md").write_text("skill\n")
+    (h / ".claude/.credentials.json").write_text('{"accessToken":"secret-token-value"}')
+    (h / ".claude/shell-snapshots").mkdir()
+    (h / ".claude/shell-snapshots/a.sh").write_text("x")
+    (h / ".claude.json").write_text(json.dumps({
+        "numStartups": 3,
+        "mcpServers": {"gh": {"command": "npx", "env": {"GITHUB_TOKEN": "ghp_" + "a" * 36, "REF": "$GH_TOKEN"}}},
+    }))
+    # Codex
+    (h / ".codex/sessions/2026/12/07").mkdir(parents=True)
+    (h / ".codex/sessions/2026/12/07/rollout-1.jsonl").write_text('{"x":1}\n')
+    (h / ".codex/config.toml").write_text('model = "gpt"\n')
+    (h / ".codex/history.jsonl").write_text('{"h":1}\n')
+    (h / ".codex/auth.json").write_text('{"OPENAI_API_KEY":"sk-' + "b" * 40 + '"}')
+    (h / ".codex/log").mkdir()
+    (h / ".codex/log/codex-tui.log").write_text("log")
+    # Grok
+    (h / ".grok/sessions").mkdir(parents=True)
+    (h / ".grok/sessions/s1.json").write_text("{}")
+    (h / ".grok/user-settings.json").write_text(json.dumps({"apiKey": "xai-" + "c" * 40, "defaultModel": "grok-4",
+                                                          "max_tokens": 4096, "telegram": {"botToken": "123:abcdefghij"}}))
+    return h
+
+
+def test_profiles_load():
+    profs = load_all()
+    for name in ("claude-code", "codex", "grok", "gemini-cli", "opencode"):
+        assert name in profs
+
+
+def test_scan_detects_installed(home):
+    st = {s.name: s for s in scan_all()}
+    assert st["claude-code"].installed and st["codex"].installed and st["grok"].installed
+    assert not st["opencode"].installed
+    # 除外したもの（shell-snapshots・log）はサイズに入らない
+    assert all("shell-snapshots" not in p for p in st["claude-code"].paths["config"])
+    assert str(home / ".claude/.credentials.json") in st["claude-code"].secrets_skipped
+
+
+def test_redact_json_and_lines():
+    red, n = secrets.redact_text(json.dumps({"apiKey": "xai-" + "c" * 40, "max_tokens": 4096, "model": "m",
+                                             "env": {"A": "plain-value-123", "B": "$REF"}}), ".json")
+    d = json.loads(red)
+    assert d["apiKey"] == secrets.MASK and d["max_tokens"] == 4096 and d["model"] == "m"
+    assert d["env"]["A"] == secrets.MASK and d["env"]["B"] == "$REF"
+    assert n == 2
+    red, n = secrets.redact_text('openai-api-key: sk-abcdefghijklmnopqrstuvwxyz\nmodel: gpt\n', ".yml")
+    assert "sk-abc" not in red and "model: gpt" in red and n >= 1
+
+
+def test_config_roundtrip(tmp_path):
+    cfg = config.load(tmp_path / "none.toml")
+    cfg["tools"]["claude-code"] = {"enabled": True, "config": True, "history": False}
+    cfg["destinations"].append({"name": "nas", "type": "local", "repository": "/mnt/x", "password": "file:~/p",
+                                "env": {"A": "op://v/i/f"}, "enabled": True})
+    p = config.save(cfg, tmp_path / "c.toml")
+    again = config.load(p)
+    assert again["tools"]["claude-code"]["history"] is False
+    assert again["destinations"][0]["env"]["A"] == "op://v/i/f"
+    assert config.validate(again) == []
+    bad = dict(again, destinations=[{"name": "x", "type": "ftp", "repository": "", "password": "plain"}])
+    assert len(config.validate(bad)) == 3
+
+
+def test_schedule_files(home):
+    units = schedule.systemd_units("03:45")
+    assert "OnCalendar=*-*-* 03:45:00" in units["relic-save.timer"]
+    assert "Persistent=true" in units["relic-save.timer"]
+    plist = schedule.launchd_plist("04:05")
+    assert "<integer>4</integer>" in plist and "<integer>5</integer>" in plist
+
+
+def _setup_dest(tmp_path) -> dict:
+    (tmp_path / "pw").write_text("test-password\n")
+    (tmp_path / "nas").mkdir()
+    (tmp_path / "nas/.relic-target").write_text("")
+    return {"name": "nas", "type": "local", "repository": str(tmp_path / "nas/relic"),
+            "password": f"file:{tmp_path / 'pw'}", "marker": str(tmp_path / "nas/.relic-target"), "enabled": True}
+
+
+@pytest.mark.skipif(not HAS_RESTIC, reason="restic がない")
+def test_save_restore_check(home, tmp_path):
+    cfg = config.load()
+    cfg["destinations"] = [_setup_dest(tmp_path)]
+    runner.init_dest(cfg, "nas")
+    res = runner.save(cfg)
+    assert res[0]["ok"], res
+    from relic_backup.restic import Repo
+    repo = Repo(cfg["destinations"][0])
+    files = [n["path"] for n in repo.ls("latest") if n.get("type") == "file"]
+    joined = "\n".join(files)
+    assert "/.claude/projects/p1/s.jsonl" in joined
+    assert "/.codex/sessions/2026/12/07/rollout-1.jsonl" in joined
+    assert "/.grok/sessions/s1.json" in joined
+    # 認証情報・除外・ログは入らない
+    for bad in (".credentials.json", "auth.json", "shell-snapshots", "codex-tui.log"):
+        assert bad not in joined, bad
+    # 伏せたコピーにはキーが残っていない
+    red = [f for f in files if f.endswith("user-settings.json")]
+    assert red, files
+    body = repo.dump("latest", red[0]).decode()
+    assert "xai-" not in body and "abcdefghij" not in body and "grok-4" in body and "4096" in body
+    cj = [f for f in files if f.endswith("/.claude.json")]
+    body = repo.dump("latest", cj[0]).decode()
+    assert "ghp_" not in body and "$GH_TOKEN" in body
+    # ツール1つ分の取り出し（元の場所は上書きしない）
+    out = tmp_path / "restored"
+    runner.restore(cfg, "codex", out)
+    got = [str(p) for p in out.rglob("*") if p.is_file()]
+    assert any(p.endswith("rollout-1.jsonl") for p in got)
+    assert not any(".claude/" in p for p in got)
+    with pytest.raises(ResticError):
+        runner.restore(cfg, "codex", out)   # 空でない取り出し先は拒否
+    assert runner.check(cfg)
+    assert runner.last_run()["results"][0]["ok"]
+
+
+@pytest.mark.skipif(not HAS_RESTIC, reason="restic がない")
+def test_save_refuses_missing_marker(home, tmp_path):
+    cfg = config.load()
+    d = _setup_dest(tmp_path)
+    cfg["destinations"] = [d]
+    runner.init_dest(cfg, "nas")
+    Path(d["marker"]).unlink()
+    res = runner.save(cfg)
+    assert not res[0]["ok"] and "目印" in res[0]["error"]
+
+
+def test_web_auth(home):
+    from threading import Thread
+
+    from relic_backup.web.server import make_server
+    srv, token = make_server(0)
+    port = srv.server_address[1]
+    Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        base = f"http://127.0.0.1:{port}"
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(base + "/api/state")
+        assert e.value.code == 401
+        req = urllib.request.Request(base + "/api/state", headers={"Cookie": f"relic_token={token}"})
+        st = json.loads(urllib.request.urlopen(req).read())
+        assert any(t["name"] == "codex" and t["installed"] for t in st["tools"])
+        # X-Relic ヘッダーのない POST は拒否
+        req = urllib.request.Request(base + "/api/config", data=b"{}", method="POST",
+                                     headers={"Cookie": f"relic_token={token}", "Content-Type": "application/json"})
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(req)
+        assert e.value.code == 403
+        # 不正な設定は保存しない
+        req = urllib.request.Request(base + "/api/config", method="POST",
+                                     data=json.dumps({"config": {**st["config"], "destinations": [{"name": "x"}]}}).encode(),
+                                     headers={"Cookie": f"relic_token={token}", "X-Relic": "1"})
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(req)
+        assert e.value.code == 400
+    finally:
+        srv.shutdown()
+
+
+def test_cli_scan(home):
+    r = subprocess.run(["python3", "-m", "relic_backup", "scan", "-v"], capture_output=True, text=True,
+                       env={**__import__("os").environ, "PYTHONPATH": str(Path(__file__).parents[1] / "src")})
+    assert r.returncode == 0, r.stderr
+    assert "Codex CLI" in r.stdout and "認証情報" in r.stdout
