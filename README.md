@@ -40,7 +40,8 @@ When a dev machine's disk dies, your code is still on GitHub, but your agent ins
 
 ## Highlights
 
-- **Finds installed tools** — choose settings and history separately for each tool.
+- **Finds installed tools** — choose settings and history for each tool, and switch off individual kinds of content (instructions, skills, agents, hooks, plugins, other settings, keyed settings, history).
+- **Extra paths** — add files or folders that no tool profile covers (your own scripts, tools without a profile), with exclude patterns.
 - **Never stores credentials** — `.credentials.json`, `auth.json`, OAuth tokens and the like are always excluded, whatever you select.
 - **Redacts keys** — config files that mix in API keys (`~/.claude.json`, Grok's `user-settings.json`, …) are saved as copies with keys replaced by `***REDACTED-BY-RELIC***`. Numbers such as `max_tokens` and `$ENV` / `op://` references are kept.
 - **Warns about leftovers** — if a file to be saved still looks like it contains an API key, relic reports the file name and count only (never the value).
@@ -72,8 +73,8 @@ sudo apt install restic        # Ubuntu
 brew install restic            # macOS
 
 # relic (add [tui] for the terminal UI)
-uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.1"
-# or: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.1"
+uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.2"
+# or: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.2"
 
 relic --version
 ```
@@ -141,6 +142,13 @@ time = "03:45"
 enabled = true
 config = true
 history = true
+skip = ["plugins"]          # kinds of content to leave out (optional)
+
+[[extra]]                   # extra paths (optional)
+name = "scripts"
+path = "~/scripts"
+exclude = ["node_modules", "*.log"]
+enabled = true
 
 [[destinations]]
 name = "nas"

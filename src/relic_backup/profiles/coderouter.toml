@@ -4,6 +4,6 @@ verified = true
 note = "プロバイダーの設定には API キーが入ることがあるので、JSON・YAML・TOML はすべてキーを伏せたコピーを保存する"
 
 [paths]
+plugins = ["~/.coderouter/plugins"]
 redact = ["~/.coderouter/*.json", "~/.coderouter/*.toml", "~/.coderouter/*.yaml", "~/.coderouter/*.yml"]
-config = ["~/.coderouter/plugins"]
 exclude = ["~/.coderouter/logs"]

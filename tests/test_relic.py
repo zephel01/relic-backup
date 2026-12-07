@@ -68,7 +68,7 @@ def test_scan_detects_installed(home):
     assert st["claude-code"].installed and st["codex"].installed and st["grok"].installed
     assert not st["opencode"].installed
     # 除外したもの（shell-snapshots・log）はサイズに入らない
-    assert all("shell-snapshots" not in p for p in st["claude-code"].paths["config"])
+    assert all("shell-snapshots" not in p for it in st["claude-code"].items.values() for p, _ in it["paths"])
     assert str(home / ".claude/.credentials.json") in st["claude-code"].secrets_skipped
 
 
@@ -239,7 +239,7 @@ def test_plugin_cache_json_excluded(home):
     (plugins / "installed_plugins.json").write_text("{}")
     (plugins / "plugin-catalog-cache.json").write_text("{}")
     (plugins / "plugin-directory-cache-v2.json").write_text("{}")
-    cfg_paths = [p.name for p in load_all()["claude-code"].resolve("config")]
+    cfg_paths = [p.name for p in load_all()["claude-code"].resolve("plugins")]
     assert "installed_plugins.json" in cfg_paths
     assert not any("cache" in n for n in cfg_paths)
 
@@ -250,9 +250,9 @@ def test_coderouter_and_grok_toml_are_redacted(home):
     (home / ".grok/config.toml").write_text('api_key = "xai-' + "e" * 40 + '"\n')
     profs = load_all()
     assert [p.name for p in profs["coderouter"].resolve("redact")] == ["providers.yaml"]
-    assert profs["coderouter"].resolve("config") == []
+    assert profs["coderouter"].resolve("settings") == []
     assert "config.toml" in [p.name for p in profs["grok"].resolve("redact")]
-    assert "config.toml" not in [p.name for p in profs["grok"].resolve("config")]
+    assert "config.toml" not in [p.name for p in profs["grok"].resolve("settings")]
 
 
 def test_dry_run_without_destination(home):
@@ -262,3 +262,99 @@ def test_dry_run_without_destination(home):
     assert any("保存先が未設定" in m for m in logs)
     with pytest.raises(ResticError):
         runner.save(config.load())
+
+
+def test_profiles_use_item_kinds():
+    from relic_backup.profiles import ITEM_KEYS
+    for prof in load_all().values():
+        assert "config" not in prof.raw, prof.name   # 旧形式は残っていない
+        assert set(prof.items()) <= set(ITEM_KEYS)
+    cc = load_all()["claude-code"]
+    assert cc.items() == ["instructions", "skills", "agents", "hooks", "plugins", "settings", "redact", "history"]
+
+
+def test_legacy_config_key_is_read_as_settings(tmp_path, home):
+    d = tmp_path / "cfg/profiles"
+    d.mkdir(parents=True)
+    (d / "mytool.toml").write_text('name = "mytool"\n[paths]\nconfig = ["~/.mytool/conf.yml"]\n')
+    (home / ".mytool").mkdir()
+    (home / ".mytool/conf.yml").write_text("a: 1\n")
+    prof = load_all()["mytool"]
+    assert prof.items() == ["settings"] and prof.installed()
+
+
+def test_skip_items_are_not_saved(home, tmp_path):
+    cfg = config.load()
+    cfg["tools"] = {"claude-code": {"enabled": True, "config": True, "history": False, "skip": ["skills"]}}
+    profs = __import__("relic_backup.profiles", fromlist=["all_profiles"]).all_profiles(cfg)
+    act = runner.active_items(profs["claude-code"], runner.tool_selection(cfg, profs)["claude-code"])
+    assert "skills" not in act and "history" not in act and "instructions" in act
+    plan = runner.build_plan(cfg, lambda m: None)
+    inc = [str(p) for p in plan.includes]
+    assert any(p.endswith("/.claude/CLAUDE.md") for p in inc)
+    assert not any("/.claude/skills" in p for p in inc)
+    assert not any("/.claude/projects" in p for p in inc)
+    assert config.validate(cfg) == []
+    cfg["tools"]["claude-code"]["skip"] = ["nope"]
+    assert any("skip" in e for e in config.validate(cfg))
+
+
+def test_extra_paths(home, tmp_path):
+    (home / "scripts/sub/node_modules").mkdir(parents=True)
+    (home / "scripts/run.sh").write_text("echo hi\n")
+    (home / "scripts/sub/node_modules/big.js").write_text("x" * 1000)
+    (home / ".coderouter").mkdir()
+    (home / ".coderouter/extra.yaml").write_text("api_key: sk-" + "f" * 40 + "\n")
+    cfg = config.load()
+    cfg["extra"] = [
+        {"name": "scripts", "path": "~/scripts", "exclude": ["node_modules"], "enabled": True},
+        {"name": "keys", "path": "~/.coderouter/extra.yaml", "redact": True, "enabled": True},
+    ]
+    assert config.validate(cfg) == []
+    st = {s.name: s for s in scan_all(cfg)}
+    assert st["scripts"].extra and st["scripts"].sizes["config"] == len("echo hi\n")   # node_modules は数えない
+    assert st["keys"].files["redact"] == 1
+    plan = runner.build_plan(cfg, lambda m: None)
+    assert any(str(p).endswith("/scripts") for p in plan.includes)
+    assert any(e.endswith("/scripts/**/node_modules") for e in plan.excludes)
+    assert not any(e == "node_modules" for e in plan.excludes)   # 他のツールを巻き込まない
+    red = [(str(a), n) for a, _, n in plan.redacted]
+    assert any(a.endswith("/.coderouter/extra.yaml") and n == 1 for a, n in red)
+    # 設定ファイルに書いて読み戻せる
+    config.save(cfg)
+    assert config.load()["extra"] == cfg["extra"]
+
+
+def test_extra_paths_validation(home):
+    cfg = config.load()
+    (home / "dir").mkdir()
+    cfg["extra"] = [
+        {"name": "", "path": "~/x"},
+        {"name": "home", "path": "~"},
+        {"name": "root", "path": "/"},
+        {"name": "rel", "path": "scripts"},
+        {"name": "codex", "path": "~/y"},
+        {"name": "dirred", "path": "~/dir", "redact": True},
+        {"name": "dup", "path": "~/a"},
+        {"name": "dup", "path": "~/b"},
+    ]
+    errs = " / ".join(config.validate(cfg))
+    for word in ("名前がない", "ホームフォルダ全体", "/ か ~ から", "ツールの名前", "ファイルだけ", "重複"):
+        assert word in errs, word
+
+
+@pytest.mark.skipif(not HAS_RESTIC, reason="restic が必要")
+def test_restore_extra_path(home, tmp_path):
+    (home / "scripts").mkdir()
+    (home / "scripts/run.sh").write_text("echo hi\n")
+    repo = tmp_path / "repo"
+    pw = tmp_path / "pw"
+    pw.write_text("test-password")
+    cfg = config.load()
+    cfg["destinations"] = [{"name": "t", "type": "local", "repository": str(repo), "password": f"file:{pw}"}]
+    cfg["extra"] = [{"name": "scripts", "path": "~/scripts", "enabled": True}]
+    runner.init_dest(cfg, "t")
+    assert all(r["ok"] for r in runner.save(cfg))
+    out = tmp_path / "out"
+    runner.restore(cfg, "scripts", out)
+    assert (out / str(home).lstrip("/") / "scripts/run.sh").read_text() == "echo hi\n"

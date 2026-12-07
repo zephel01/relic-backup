@@ -55,8 +55,9 @@ function sel(name) {
   C.tools = C.tools || {};
   if (!C.tools[name]) {
     const t = S.tools.find((x) => x.name === name);
-    C.tools[name] = { ...t.selection };
+    C.tools[name] = { ...t.selection, skip: [...(t.selection.skip || [])] };
   }
+  C.tools[name].skip = C.tools[name].skip || [];
   return C.tools[name];
 }
 
@@ -72,32 +73,103 @@ function renderStatus() {
   for (const id of ["btn-save", "btn-dry", "btn-check"]) $(id).disabled = S.job.running;
 }
 
+const LABEL = () => Object.fromEntries(S.items);
+
+// 選んでいる中身だけのサイズを、画面で計算し直す（保存前の変更もすぐ反映する）
+function activeItems(t, s) {
+  if (!s.enabled) return [];
+  const skip = new Set(s.skip || []);
+  return Object.keys(t.items).filter((k) => !skip.has(k) && (k === "history" ? s.history : s.config));
+}
+function humanBytes(n) {
+  const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0; let f = n;
+  while (f >= 1024 && i < u.length - 1) { f /= 1024; i++; }
+  return i === 0 ? `${f} B` : `${f.toFixed(1)} ${u[i]}`;
+}
+function sizeOf(t, keys) { return keys.reduce((a, k) => a + (t.items[k] ? t.items[k].size : 0), 0); }
+
 function renderTools() {
   const tb = $("tools-body");
   tb.textContent = "";
   const all = $("show-all").checked;
+  const label = LABEL();
   for (const t of S.tools) {
+    if (t.extra) continue;
     if (!t.installed && !all) continue;
     const s = C.tools && C.tools[t.name] ? C.tools[t.name] : t.selection;
-    const paths = [];
-    for (const [k, list] of Object.entries(t.paths)) for (const p of list) paths.push(`${k === "redact" ? "伏せて保存" : k === "config" ? "設定" : "履歴"}: ${p}`);
-    for (const p of t.secrets_skipped) paths.push(`保存しない（認証情報）: ${p}`);
+    const act = activeItems(t, s);
+    const itemRows = Object.entries(t.items).map(([k, it]) => {
+      const parentOn = s.enabled && (k === "history" ? s.history : s.config);
+      return el("li", { class: "item" },
+        el("label", { class: "inline" },
+          el("input", { type: "checkbox", checked: parentOn && !(s.skip || []).includes(k), disabled: !parentOn,
+            onchange: (e) => {
+              const x = sel(t.name);
+              x.skip = x.skip.filter((v) => v !== k);
+              if (!e.target.checked) x.skip.push(k);
+              markDirty(); renderTools();
+            } }),
+          el("span", { text: label[k] || k }),
+          el("span", { class: "isize", text: it.human })),
+        it.paths.length ? el("ul", { class: "ipaths" }, ...it.paths.map(([p, sz]) => el("li", { text: `${p}（${humanBytes(sz)}）` }))) : null);
+    });
+    const skipped = t.secrets_skipped.map((p) => el("li", { class: "secret", text: `保存しない（認証情報）: ${p}` }));
     const nameCell = el("td", {},
       el("span", { class: "tname", text: t.title }),
       t.verified ? null : el("span", { class: "badge y", text: "場所は未確認" }),
       t.installed ? null : el("span", { class: "badge", text: "見つからない" }),
       t.note ? el("div", { class: "note", text: t.note }) : null,
-      paths.length ? el("details", {}, el("summary", { text: `対象のパス（${paths.length}）` }), el("ul", {}, ...paths.map((p) => el("li", { text: p })))) : null,
+      itemRows.length ? el("details", {}, el("summary", { text: `中身を選ぶ（${act.length}/${itemRows.length}）` }),
+        el("ul", { class: "items" }, ...itemRows, ...skipped)) : null,
     );
     const cb = (key) => el("td", {}, el("input", {
       type: "checkbox", checked: s[key], disabled: key !== "enabled" && !s.enabled,
       onchange: (e) => { sel(t.name)[key] = e.target.checked; markDirty(); renderTools(); },
     }));
+    const plain = act.filter((k) => k !== "history" && k !== "redact");
     tb.append(el("tr", { class: t.installed ? "" : "absent" }, nameCell, cb("enabled"), cb("config"), cb("history"),
-      el("td", { class: "num", text: s.config ? t.human.config : "-" }),
-      el("td", { class: "num", text: s.history ? t.human.history : "-" }),
-      el("td", { class: "num", text: s.config && t.files.redact ? `${t.files.redact} 件 / ${t.human.redact}` : "-" })));
+      el("td", { class: "num", text: plain.length ? humanBytes(sizeOf(t, plain)) : "-" }),
+      el("td", { class: "num", text: act.includes("history") ? humanBytes(sizeOf(t, ["history"])) : "-" }),
+      el("td", { class: "num", text: act.includes("redact") && t.files.redact ? `${t.files.redact} 件 / ${humanBytes(sizeOf(t, ["redact"]))}` : "-" })));
   }
+}
+
+function renderExtras() {
+  const box = $("extras");
+  box.textContent = "";
+  (C.extra || []).forEach((x, i) => {
+    const st = S.tools.find((t) => t.extra && t.name === x.name);
+    const info = st ? (st.installed ? `${humanBytes(sizeOf(st, Object.keys(st.items)))}（${Object.values(st.items).reduce((a, it) => a + it.files, 0)} ファイル）` : "見つからない")
+      : "「設定を保存」後にサイズを表示";
+    const text = (label, key, attrs = {}) => el("label", { class: attrs.wide ? "wide" : "" }, label,
+      el("input", { type: "text", value: attrs.list ? (x[key] || []).join(", ") : (x[key] || ""), placeholder: attrs.ph || "",
+        oninput: (e) => {
+          x[key] = attrs.list ? e.target.value.split(",").map((v) => v.trim()).filter(Boolean) : e.target.value;
+          markDirty();
+        } }));
+    box.append(el("div", { class: "card" },
+      el("div", { class: "dest-head" },
+        el("span", { class: "t", text: x.name || "(名前なし)" }),
+        el("span", { class: "msg", text: info }),
+        el("label", { class: "inline" }, el("input", { type: "checkbox", checked: x.enabled !== false,
+          onchange: (e) => { x.enabled = e.target.checked; markDirty(); } }), "使う"),
+        el("label", { class: "inline" }, el("input", { type: "checkbox", checked: !!x.redact,
+          onchange: (e) => { x.redact = e.target.checked; markDirty(); } }), "キーを伏せて保存（ファイルだけ）"),
+        el("button", { class: "danger", text: "削除", onclick: () => { C.extra.splice(i, 1); markDirty(); renderExtras(); } })),
+      el("div", { class: "dest" },
+        text("名前", "name", { ph: "scripts" }),
+        text("パス（ファイル・フォルダ・ワイルドカード）", "path", { ph: "~/scripts", wide: true }),
+        text("除外（カンマ区切り。例: node_modules, *.log, .venv）", "exclude", { wide: true, list: true }))));
+  });
+}
+
+function addExtra() {
+  C.extra = C.extra || [];
+  let n = "extra"; let i = 1;
+  while (C.extra.some((x) => x.name === n)) n = "extra" + (++i);
+  C.extra.push({ name: n, path: "", redact: false, exclude: [], enabled: true });
+  markDirty();
+  renderExtras();
 }
 
 const TEMPLATES = {
@@ -193,7 +265,7 @@ function renderLog() {
 
 function render() {
   $("cfgpath").textContent = "設定ファイル: " + S.config_path;
-  renderStatus(); renderTools(); renderDests(); renderSched(); renderLog(); markDirty();
+  renderStatus(); renderTools(); renderExtras(); renderDests(); renderSched(); renderLog(); markDirty();
 }
 
 function switchTab(name) {
@@ -230,6 +302,7 @@ function bindNumber(id, obj, key, cast = Number) {
 document.addEventListener("DOMContentLoaded", async () => {
   document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
   $("show-all").addEventListener("change", renderTools);
+  $("add-extra").addEventListener("click", addExtra);
   $("btn-save").addEventListener("click", () => runJob("/api/save"));
   $("btn-dry").addEventListener("click", () => runJob("/api/save", { dry_run: true }));
   $("btn-check").addEventListener("click", () => runJob("/api/check"));

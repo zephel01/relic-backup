@@ -3,6 +3,6 @@ title = "claude-code-router（CCR）"
 verified = true
 
 [paths]
-config = ["~/.claude-code-router/plugins"]
+plugins = ["~/.claude-code-router/plugins"]
 redact = ["~/.claude-code-router/config.json"]
 exclude = ["~/.claude-code-router/logs", "~/.claude-code-router/*.log"]

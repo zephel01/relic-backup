@@ -3,7 +3,8 @@ title = "Qwen Code"
 verified = true
 
 [paths]
-config = ["~/.qwen/QWEN.md", "~/.qwen/commands", "~/.qwen/agents"]
-history = ["~/.qwen/tmp", "~/.qwen/projects"]
+instructions = ["~/.qwen/QWEN.md"]
+agents = ["~/.qwen/commands", "~/.qwen/agents"]
 redact = ["~/.qwen/settings.json"]
+history = ["~/.qwen/tmp", "~/.qwen/projects"]
 secrets = ["~/.qwen/oauth_creds.json", "~/.qwen/.env"]

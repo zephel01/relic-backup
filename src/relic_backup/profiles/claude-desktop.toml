@@ -4,4 +4,7 @@ verified = true
 note = "会話はサーバー側にあるので対象外。MCP の設定ファイルだけ（キーは伏せる）"
 
 [paths]
-redact = ["~/Library/Application Support/Claude/claude_desktop_config.json", "~/.config/Claude/claude_desktop_config.json"]
+redact = [
+    "~/Library/Application Support/Claude/claude_desktop_config.json",
+    "~/.config/Claude/claude_desktop_config.json",
+]

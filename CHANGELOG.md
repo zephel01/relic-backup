@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-07
+
+### Added
+- Kinds of content per tool: instructions, skills, agents & commands, hooks & scripts, plugins & extensions, other settings, settings with keys (redacted), history. Leave kinds out with `skip = [...]` in `[tools.<name>]`, the Web UI ("中身を選ぶ") or the TUI (lower table).
+- Extra paths: `[[extra]]` entries (`name`, `path`, `exclude`, `redact`, `enabled`) for files, folders or wildcards that no tool profile covers. Credential exclusion and the secret scan apply. Editable in the Web UI and in a new TUI tab. `relic restore <name>` works for them.
+- `relic scan -v` shows size per path and per kind, and which kinds are left out.
+- Guide: section 9 (choosing content and extra paths).
+
+### Changed
+- Tool profiles use the new kinds instead of `config`. A user profile with the old `config` key is still read (as `settings`).
+- Exclude patterns without `/` match a name anywhere under the tool's paths (as in restic), and are also applied to sizes in `relic scan`.
+
 ## [0.1.1] - 2026-12-07
 
 ### Fixed
@@ -41,6 +53,7 @@ All notable changes to this project are documented here. The format is based on 
 - Scheduled runs: systemd user timer on Linux, launchd on macOS.
 - Tests (pytest; real backup/restore when restic is installed) and CI on Ubuntu and macOS.
 
-[Unreleased]: https://github.com/zephel01/relic-backup/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/zephel01/relic-backup/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/zephel01/relic-backup/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/zephel01/relic-backup/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/zephel01/relic-backup/releases/tag/v0.1.0

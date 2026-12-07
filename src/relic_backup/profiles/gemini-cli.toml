@@ -3,7 +3,14 @@ title = "Gemini CLI"
 verified = true
 
 [paths]
-config = ["~/.gemini/GEMINI.md", "~/.gemini/commands", "~/.gemini/extensions"]
-history = ["~/.gemini/tmp"]
+instructions = ["~/.gemini/GEMINI.md"]
+agents = ["~/.gemini/commands"]
+plugins = ["~/.gemini/extensions"]
 redact = ["~/.gemini/settings.json"]
-secrets = ["~/.gemini/oauth_creds.json", "~/.gemini/google_accounts.json", "~/.gemini/.env", "~/.gemini/mcp-oauth-tokens.json"]
+history = ["~/.gemini/tmp"]
+secrets = [
+    "~/.gemini/oauth_creds.json",
+    "~/.gemini/google_accounts.json",
+    "~/.gemini/.env",
+    "~/.gemini/mcp-oauth-tokens.json",
+]

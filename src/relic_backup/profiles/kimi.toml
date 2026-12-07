@@ -3,8 +3,9 @@ title = "Kimi CLI / Kimi Code"
 verified = true
 
 [paths]
-config = ["~/.kimi/config.toml", "~/.kimi-code/config.toml", "~/.kimi/agents", "~/.kimi-code/agents"]
-history = ["~/.kimi/sessions", "~/.kimi-code/sessions"]
+agents = ["~/.kimi/agents", "~/.kimi-code/agents"]
+settings = ["~/.kimi/config.toml", "~/.kimi-code/config.toml"]
 redact = ["~/.kimi/config.json", "~/.kimi-code/config.json"]
+history = ["~/.kimi/sessions", "~/.kimi-code/sessions"]
 secrets = ["~/.kimi/credentials", "~/.kimi-code/credentials"]
 exclude = ["~/.kimi/logs", "~/.kimi-code/logs"]

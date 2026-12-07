@@ -12,7 +12,34 @@ from pathlib import Path
 
 from . import paths as P
 
-CATEGORIES = ("config", "history")
+# ツールの中身の種類。profiles/*.toml の [paths] のキー（旧形式の config は settings として読む）
+ITEMS: list[tuple[str, str]] = [
+    ("instructions", "指示ファイル"),
+    ("skills", "スキル"),
+    ("agents", "エージェント・コマンド"),
+    ("hooks", "フック・スクリプト"),
+    ("plugins", "プラグイン・拡張"),
+    ("settings", "その他の設定"),
+    ("redact", "キーを含む設定（伏せて保存）"),
+    ("history", "履歴"),
+]
+ITEM_KEYS = [k for k, _ in ITEMS]
+ITEM_LABELS = dict(ITEMS)
+CONFIG_ITEMS = [k for k in ITEM_KEYS if k != "history"]   # 「設定」のスイッチで一緒に切り替わるもの
+
+
+def is_excluded(path: str, patterns: list[str]) -> bool:
+    """restic の除外パターンに近い判定。/ を含まないパターンは、パスのどこかの名前に当たれば除外。"""
+    parts = path.split("/")
+    for pat in patterns:
+        if "/" not in pat:
+            if any(fnmatch.fnmatchcase(c, pat) for c in parts):
+                return True
+            continue
+        base = pat.rstrip("/")
+        if path == base or path.startswith(base + "/") or fnmatch.fnmatchcase(path, pat):
+            return True
+    return False
 
 
 @dataclass
@@ -24,6 +51,7 @@ class Profile:
     home_env: str = ""
     home_default: str = ""
     raw: dict[str, list[str]] = field(default_factory=dict)
+    extra: bool = False   # 設定ファイルの [[extra]] から作った「追加のパス」
 
     def _expand(self, pattern: str) -> list[Path]:
         if "$HOME_DIR" in pattern:
@@ -39,12 +67,16 @@ class Profile:
     def resolve(self, kind: str) -> list[Path]:
         """kind の対象のうち、実在するものだけを返す。"""
         out: list[Path] = []
-        globs = [e for e in self.patterns("exclude") if any(c in e for c in "*?[")] if kind != "exclude" else []
+        excl = self.patterns("exclude") if kind != "exclude" else []
         for pat in self.raw.get(kind, []):
             for p in self._expand(pat):
-                if p.exists() and p not in out and not any(fnmatch.fnmatch(str(p), g) for g in globs):
+                if p.exists() and p not in out and not is_excluded(str(p), excl):
                     out.append(p)
         return out
+
+    def items(self) -> list[str]:
+        """この定義にある中身の種類（ITEM_KEYS の順）。"""
+        return [k for k in ITEM_KEYS if self.raw.get(k)]
 
     def patterns(self, kind: str) -> list[str]:
         """除外パターンなど、存在しなくても使うもの（絶対パス）。"""
@@ -59,15 +91,49 @@ class Profile:
         return out
 
     def installed(self) -> bool:
-        return any(self.resolve(k) for k in ("config", "history", "redact", "secrets"))
+        return any(self.resolve(k) for k in [*ITEM_KEYS, "secrets"])
 
 
 def _from_toml(data: dict) -> Profile:
+    raw = {k: list(v) for k, v in data.get("paths", {}).items()}
+    if "config" in raw:   # 旧形式
+        raw["settings"] = raw.pop("config") + raw.get("settings", [])
     return Profile(
         name=data["name"], title=data.get("title", data["name"]), verified=bool(data.get("verified")),
         note=data.get("note", ""), home_env=data.get("home_env", ""), home_default=data.get("home_default", ""),
-        raw={k: list(v) for k, v in data.get("paths", {}).items()},
+        raw=raw,
     )
+
+
+def extra_profiles(cfg: dict) -> dict[str, Profile]:
+    """設定ファイルの [[extra]]（追加のパス）を、ツールの定義と同じ形にする。"""
+    out: dict[str, Profile] = {}
+    for e in cfg.get("extra", []) or []:
+        name, path = str(e.get("name", "")).strip(), str(e.get("path", "")).strip()
+        if not name or not path:
+            continue
+        kind = "redact" if e.get("redact") else "settings"
+        # / や ~ で始まらない除外は、このパスの下だけに効かせる（他のツールを巻き込まない）
+        base = path.rstrip("/")
+        if any(c in base for c in "*?["):
+            base = os.path.dirname(base.split("*")[0].split("?")[0].split("[")[0].rstrip("/")) or base
+        excl: list[str] = []
+        for x in e.get("exclude", []) or []:
+            x = str(x).strip()
+            if not x:
+                continue
+            excl += [x] if x.startswith(("/", "~")) else [f"{base}/{x.lstrip('./')}", f"{base}/**/{x.lstrip('./')}"]
+        out[name] = Profile(name=name, title=f"追加: {name}", verified=True, note=path,
+                            raw={kind: [path], "exclude": excl}, extra=True)
+    return out
+
+
+def all_profiles(cfg: dict | None = None) -> dict[str, Profile]:
+    """組み込み・ユーザーの定義と、追加のパス。"""
+    out = load_all()
+    for name, prof in extra_profiles(cfg or {}).items():
+        out.setdefault(name, prof)
+    return out
 
 
 def load_all(extra_dir: Path | None = None) -> dict[str, Profile]:

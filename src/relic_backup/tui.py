@@ -25,9 +25,9 @@ from textual.widgets import (
 )
 
 from . import config, runner, schedule
-from .profiles import load_all
+from .profiles import ITEM_LABELS, all_profiles
 from .restic import ResticError
-from .scan import human, redact_label, scan_all
+from .scan import human, redact_label, scan_all, selected_size
 
 DEST_TYPES = [(t, t) for t in config.DEST_TYPES]
 
@@ -38,6 +38,9 @@ class RelicTUI(App):
     CSS = """
     Screen { background: #0a1330; }
     DataTable { height: 1fr; }
+    #items { height: 11; border: round #3aa0d8; }
+    #extra-form { height: auto; border: round #3aa0d8; padding: 0 1; }
+    #extra-form Input { width: 1fr; }
     #dest-form { height: auto; border: round #3aa0d8; padding: 0 1; }
     #dest-form Input, #dest-form Select { width: 1fr; }
     .row { height: auto; }
@@ -59,8 +62,10 @@ class RelicTUI(App):
         super().__init__()
         self.cfg = config.load()
         self.saved = json.dumps(self.cfg, sort_keys=True)
-        self.statuses = {s.name: s for s in scan_all()}
+        self.statuses = {s.name: s for s in scan_all(self.cfg)}
         self.dest_index = 0
+        self.extra_index = 0
+        self.current_tool = ""
 
     # ---- 画面 ----
     def compose(self) -> ComposeResult:
@@ -68,8 +73,25 @@ class RelicTUI(App):
         yield Static("", id="status")
         with TabbedContent():
             with TabPane("ツール", id="tab-tools"):
-                yield Static("↑↓で選び、space=対象 / c=設定 / h=履歴 を切り替え。認証情報は選択に関係なく保存しない。", classes="hint")
+                yield Static("↑↓で選び、space=対象 / c=設定 / h=履歴。下の表（Tab で移動）で中身を選び、space か Enter で切り替え。"
+                             "認証情報は選択に関係なく保存しない。", classes="hint")
                 yield DataTable(id="tools", cursor_type="row", zebra_stripes=True)
+                yield DataTable(id="items", cursor_type="row")
+            with TabPane("追加のパス", id="tab-extra"):
+                yield Static("ツールの定義にないファイルやフォルダを追加する。/ やホーム全体は不可。"
+                             "除外は node_modules, *.log のようにカンマ区切り。", classes="hint")
+                yield DataTable(id="extras", cursor_type="row")
+                with Vertical(id="extra-form"):
+                    with Horizontal(classes="row"):
+                        yield Input(placeholder="名前（例: scripts）", id="e-name")
+                        yield Checkbox("使う", id="e-enabled", value=True)
+                        yield Checkbox("キーを伏せる（ファイルだけ）", id="e-redact", value=False)
+                    yield Input(placeholder="パス（~/scripts、~/.kiro/skills、~/.coderouter/*.yaml など）", id="e-path")
+                    yield Input(placeholder="除外（カンマ区切り）", id="e-exclude")
+                    with Horizontal(classes="row"):
+                        yield Button("追加", id="e-add")
+                        yield Button("この内容で更新", id="e-update")
+                        yield Button("削除", id="e-del", variant="error")
             with TabPane("保存先", id="tab-dests"):
                 yield Static("パスワードと鍵は op://… / file:… / env:… で参照する。", classes="hint")
                 yield DataTable(id="dests", cursor_type="row")
@@ -114,17 +136,21 @@ class RelicTUI(App):
         t.add_columns("ツール", "対象", "設定", "履歴", "設定のサイズ", "履歴のサイズ", "伏せて保存", "備考")
         d = self.query_one("#dests", DataTable)
         d.add_columns("名前", "種類", "使う", "リポジトリ")
+        self.query_one("#items", DataTable).add_columns("中身", "保存", "サイズ", "パス")
+        self.query_one("#extras", DataTable).add_columns("名前", "使う", "伏せる", "パス", "サイズ", "除外")
         self.refresh_all()
 
     # ---- 表示の更新 ----
     def sel(self, name: str) -> dict:
         tools = self.cfg.setdefault("tools", {})
         if name not in tools:
-            tools[name] = dict(runner.tool_selection(self.cfg, load_all())[name])
+            tools[name] = copy.deepcopy(runner.tool_selection(self.cfg, all_profiles(self.cfg))[name])
+        tools[name].setdefault("skip", [])
         return tools[name]
 
     def refresh_all(self) -> None:
         self.refresh_tools()
+        self.refresh_extras()
         self.refresh_dests()
         self.refresh_sched()
         self.refresh_status()
@@ -143,17 +169,110 @@ class RelicTUI(App):
         t = self.query_one("#tools", DataTable)
         row = t.cursor_row
         t.clear()
-        sel_all = runner.tool_selection(self.cfg, load_all())
+        profs = all_profiles(self.cfg)
+        sel_all = runner.tool_selection(self.cfg, profs)
         for name, st in self.statuses.items():
-            if not st.installed:
+            if not st.installed or st.extra or name not in profs:
                 continue
             s = self.cfg.get("tools", {}).get(name, sel_all[name])
+            act = runner.active_items(profs[name], {**sel_all[name], **s})
+            sz = selected_size(st, act)
             yes = lambda b: "●" if b else "・"  # noqa: E731
-            note = ("" if st.verified else "場所は未確認 ") + st.note
+            skipped = [ITEM_LABELS[k] for k in st.items if k not in act] if s["enabled"] else []
+            note = ("" if st.verified else "場所は未確認 ") + ("外す: " + "・".join(skipped) + " " if skipped else "") + st.note
             t.add_row(st.title, yes(s["enabled"]), yes(s["config"]), yes(s["history"]),
-                      human(st.sizes["config"]), human(st.sizes["history"]), redact_label(st.files["redact"], st.sizes["redact"]), note[:40], key=name)
+                      human(sz["config"]), human(sz["history"]),
+                      redact_label(st.files["redact"], sz["redact"]) if "redact" in act else "-", note[:48], key=name)
         if row is not None and t.row_count:
             t.move_cursor(row=min(row, t.row_count - 1))
+        self.refresh_items()
+
+    def refresh_items(self) -> None:
+        it = self.query_one("#items", DataTable)
+        row = it.cursor_row
+        it.clear()
+        name = self.current_tool
+        if name not in self.statuses:
+            return
+        st = self.statuses[name]
+        profs = all_profiles(self.cfg)
+        s = {**runner.tool_selection(self.cfg, profs)[name], **self.cfg.get("tools", {}).get(name, {})}
+        act = runner.active_items(profs[name], s)
+        for k, info in st.items.items():
+            paths = ", ".join(p for p, _ in info["paths"]) or "（見つからない）"
+            it.add_row(ITEM_LABELS[k], "●" if k in act else "・", human(info["size"]), paths[:80], key=k)
+        if row is not None and it.row_count:
+            it.move_cursor(row=min(row, it.row_count - 1))
+
+    @on(DataTable.RowHighlighted, "#tools")
+    def tool_highlighted(self, ev: DataTable.RowHighlighted) -> None:
+        if ev.row_key is not None and ev.row_key.value != self.current_tool:
+            self.current_tool = ev.row_key.value
+            self.refresh_items()
+
+    @on(DataTable.RowSelected, "#items")
+    def item_selected(self, ev: DataTable.RowSelected) -> None:
+        self._toggle_item(ev.row_key.value)
+
+    def _toggle_item(self, kind: str) -> None:
+        if not self.current_tool:
+            return
+        s = self.sel(self.current_tool)
+        if kind in s["skip"]:
+            s["skip"].remove(kind)
+        else:
+            s["skip"].append(kind)
+        self.refresh_tools()
+        self.refresh_status()
+
+    # ---- 追加のパス ----
+    def refresh_extras(self) -> None:
+        t = self.query_one("#extras", DataTable)
+        t.clear()
+        for i, x in enumerate(self.cfg.get("extra", []) or []):
+            st = self.statuses.get(x.get("name", ""))
+            size = human(sum(v["size"] for v in st.items.values())) if st and st.extra and st.installed else "-"
+            t.add_row(x.get("name", ""), "●" if x.get("enabled", True) else "・", "●" if x.get("redact") else "・",
+                      x.get("path", ""), size, ", ".join(x.get("exclude", []) or []), key=str(i))
+
+    def _extra_form(self) -> dict:
+        exc = [v.strip() for v in self.query_one("#e-exclude", Input).value.split(",") if v.strip()]
+        return {"name": self.query_one("#e-name", Input).value.strip(), "path": self.query_one("#e-path", Input).value.strip(),
+                "redact": self.query_one("#e-redact", Checkbox).value, "exclude": exc,
+                "enabled": self.query_one("#e-enabled", Checkbox).value}
+
+    @on(DataTable.RowHighlighted, "#extras")
+    def extra_highlighted(self, ev: DataTable.RowHighlighted) -> None:
+        if ev.row_key is None:
+            return
+        self.extra_index = int(ev.row_key.value)
+        x = self.cfg["extra"][self.extra_index]
+        self.query_one("#e-name", Input).value = x.get("name", "")
+        self.query_one("#e-path", Input).value = x.get("path", "")
+        self.query_one("#e-exclude", Input).value = ", ".join(x.get("exclude", []) or [])
+        self.query_one("#e-redact", Checkbox).value = bool(x.get("redact"))
+        self.query_one("#e-enabled", Checkbox).value = x.get("enabled", True)
+
+    @on(Button.Pressed, "#e-add")
+    def extra_add(self) -> None:
+        self.cfg.setdefault("extra", []).append(self._extra_form())
+        self.refresh_extras()
+        self.refresh_status()
+
+    @on(Button.Pressed, "#e-update")
+    def extra_update(self) -> None:
+        if self.cfg.get("extra"):
+            self.cfg["extra"][self.extra_index] = self._extra_form()
+            self.refresh_extras()
+            self.refresh_status()
+
+    @on(Button.Pressed, "#e-del")
+    def extra_del(self) -> None:
+        if self.cfg.get("extra"):
+            del self.cfg["extra"][self.extra_index]
+            self.extra_index = 0
+            self.refresh_extras()
+            self.refresh_status()
 
     def refresh_dests(self) -> None:
         d = self.query_one("#dests", DataTable)
@@ -173,6 +292,11 @@ class RelicTUI(App):
     def action_toggle(self, key: str) -> None:
         t = self.query_one("#tools", DataTable)
         if not t.row_count or self.query_one(TabbedContent).active != "tab-tools":
+            return
+        items = self.query_one("#items", DataTable)
+        if key == "enabled" and self.focused is items:
+            if items.row_count:
+                self._toggle_item(items.coordinate_to_cell_key(items.cursor_coordinate).row_key.value)
             return
         name = t.coordinate_to_cell_key(t.cursor_coordinate).row_key.value
         s = self.sel(name)
@@ -291,6 +415,9 @@ class RelicTUI(App):
         from .web.server import apply_schedule
         msgs = apply_schedule(old, self.cfg.get("schedule", {}))
         self.notify("設定を保存した" + ("：" + " / ".join(msgs) if msgs else ""))
+        self.statuses = {s.name: s for s in scan_all(self.cfg)}
+        self.refresh_tools()
+        self.refresh_extras()
         self.refresh_sched()
         self.refresh_status()
 

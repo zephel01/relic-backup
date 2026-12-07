@@ -58,3 +58,9 @@ pre{white-space:pre-wrap;font-size:12.5px;line-height:1.5;margin:0;max-height:42
 .bottom #cfgpath{flex:1;color:var(--sub);font-size:12.5px}
 #dirty{color:var(--y);font-weight:700;font-size:13.5px}
 @media (max-width:820px){.grid2,.dest{grid-template-columns:1fr}.dest .wide{grid-column:auto}.top{flex-wrap:wrap}}
+ul.items { list-style: none; padding-left: .2rem; margin: .4rem 0; }
+ul.items li.item { margin: .25rem 0; }
+ul.items .isize { color: #9fb0d6; margin-left: .6rem; font-variant-numeric: tabular-nums; }
+ul.ipaths { margin: .1rem 0 .3rem 1.6rem; color: #9fb0d6; font-size: .85em; word-break: break-all; }
+ul.items li.secret { color: #ff9a3c; font-size: .85em; }
+h3.sect { margin-top: 1.6rem; }

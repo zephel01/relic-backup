@@ -4,7 +4,13 @@ verified = true
 note = "エディタの設定とルール、MCP の設定だけ。会話の履歴は大きいので対象外"
 
 [paths]
-config = ["~/Library/Application Support/Cursor/User/settings.json", "~/Library/Application Support/Cursor/User/keybindings.json",
-          "~/Library/Application Support/Cursor/User/snippets", "~/.config/Cursor/User/settings.json",
-          "~/.config/Cursor/User/keybindings.json", "~/.config/Cursor/User/snippets", "~/.cursor/rules"]
+instructions = ["~/.cursor/rules"]
+settings = [
+    "~/Library/Application Support/Cursor/User/settings.json",
+    "~/Library/Application Support/Cursor/User/keybindings.json",
+    "~/Library/Application Support/Cursor/User/snippets",
+    "~/.config/Cursor/User/settings.json",
+    "~/.config/Cursor/User/keybindings.json",
+    "~/.config/Cursor/User/snippets",
+]
 redact = ["~/.cursor/mcp.json"]

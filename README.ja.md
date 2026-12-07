@@ -39,7 +39,8 @@
 
 ## 特長
 
-- **入っているツールを自動で見つける**：ツールごとに「設定」と「履歴」を別々に選べる
+- **入っているツールを自動で見つける**：ツールごとに「設定」と「履歴」を選べ、さらに中身の種類（指示ファイル・スキル・エージェント・フック・プラグイン・その他の設定・キーを含む設定・履歴）ごとに外せる
+- **追加のパス**：ツールの定義にないファイルやフォルダ（自作スクリプト、定義のない AI ツールの設定など）を足せる。除外パターンも書ける
 - **認証情報は保存しない**：`.credentials.json`・`auth.json`・OAuth のトークンなどは、選択に関係なく除外する
 - **キーを伏せて保存**：API キーが混ざる設定ファイル（`~/.claude.json`、Grok の `user-settings.json` など）は、キーを `***REDACTED-BY-RELIC***` に置き換えたコピーを保存する。`max_tokens` のような数値や、`$ENV` / `op://` の参照は残す
 - **残った秘密を警告**：保存するファイルの中に API キーらしい値が残っていれば、件数とファイル名だけを知らせる（値は表示しない）
@@ -71,8 +72,8 @@ sudo apt install restic        # Ubuntu
 brew install restic            # macOS
 
 # relic 本体（TUI も使うなら [tui] を付ける）
-uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.1"
-# または: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.1"
+uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.2"
+# または: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.2"
 
 relic --version
 ```
@@ -109,6 +110,13 @@ time = "03:45"
 enabled = true
 config = true
 history = true
+skip = ["plugins"]          # 外す中身の種類（任意）
+
+[[extra]]                   # 追加のパス（任意）
+name = "scripts"
+path = "~/scripts"
+exclude = ["node_modules", "*.log"]
+enabled = true
 
 [[destinations]]
 name = "nas"
