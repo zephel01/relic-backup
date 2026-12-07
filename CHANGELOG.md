@@ -11,6 +11,9 @@ All notable changes to this project are documented here. The format is based on 
 - Referenced scripts: symlinks are followed. A link into an app (e.g. iTerm2's `cc-status`) is skipped; a link to your own script saves the real file instead of the link.
 - `relic scan` / Web / TUI: a kind with no files found shows `-` instead of `0 B` (e.g. Crush history), so it is distinguishable from an empty file that exists.
 
+### Changed
+- CI no longer runs on tag pushes. The tagged commit is already tested on `main`, and the duplicate macOS job could wait several minutes for a GitHub runner.
+
 ## [0.1.3] - 2026-12-07
 
 ### Added
