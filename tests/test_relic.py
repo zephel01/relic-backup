@@ -463,3 +463,42 @@ def test_restore_projects_and_inventory(home, tmp_path, monkeypatch):
     out2 = tmp_path / "out2"
     runner.restore(cfg, "inventory", out2)
     assert "pkg 1.0" in next(out2.rglob("inventory.txt")).read_text()
+
+
+def test_referenced_scripts_skip_apps_binaries_and_data(home):
+    from relic_backup import discover
+    app = home / "Apps/iTerm.app/Contents/Resources/utilities"
+    app.mkdir(parents=True)
+    (app / "cc-status").write_text("#!/bin/sh\necho status\n")
+    (home / ".config/iterm2").mkdir(parents=True)
+    (home / ".config/iterm2/cc-status").symlink_to(app / "cc-status")         # アプリの中を指すリンク → 入れない
+    (home / "dotfiles").mkdir()
+    (home / "dotfiles/notify.py").write_text("print('done')\n")
+    (home / "bin").mkdir()
+    (home / "bin/notify").symlink_to(home / "dotfiles/notify.py")             # 自作スクリプトへのリンク → 実体を入れる
+    (home / "bin/tool").write_bytes(b"\xcf\xfa\xed\xfe" + b"\0" * 64)          # バイナリ → 入れない
+    (home / ".agentdeck").mkdir()
+    (home / ".agentdeck/daemon.json").write_text('{"port": 9120}')            # データ → 入れない
+    (home / ".claude/settings.json").write_text(json.dumps({
+        "statusLine": {"type": "command", "command": str(home / ".config/iterm2/cc-status")},
+        "hooks": {"Stop": [{"hooks": [
+            {"type": "command", "command": "~/bin/notify --done"},
+            {"type": "command", "command": "~/bin/tool"},
+            {"type": "command", "command": 'for F in "$HOME/.agentdeck/daemon.json"; do cat "$F"; done'}]}]},
+    }))
+    (home / ".codex").mkdir(exist_ok=True)
+    big = home / ".codex/computer-use/Codex Computer Use.app/Contents/MacOS"
+    big.mkdir(parents=True)
+    (big / "Client").write_bytes(b"\0" * 2048)
+    (home / ".codex/config.toml").write_text(f'notify = ["{big / "Client"}", "turn-ended"]\n')
+    assert discover.referenced_scripts("claude-code") == [str((home / "dotfiles/notify.py").resolve())]
+    assert discover.referenced_scripts("codex") == []
+
+
+def test_scan_shows_dash_when_not_found(home, capsys):
+    from relic_backup import cli
+    (home / ".config/crush").mkdir(parents=True)
+    (home / ".config/crush/crush.json").write_text("{}")     # 履歴（crush.db）は無い
+    assert cli.main(["scan"]) == 0
+    row = next(ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("Crush"))
+    assert "0 B" not in row and row.split()[2:4] == ["-", "-"]

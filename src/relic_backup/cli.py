@@ -27,9 +27,10 @@ def cmd_scan(args, cfg) -> int:
         if skipped and s["enabled"]:
             mark += "（外している: " + "・".join(ITEM_LABELS[k] for k in skipped) + "）"
         sz = selected_size(st, active)
-        cfgsz = human(sz["config"]) if any(k not in ("history", "redact") for k in active) else "-"
-        hissz = human(sz["history"]) if "history" in active else "-"
-        red = redact_label(st.files["redact"], sz["redact"]) if "redact" in active else "-"
+        found = [k for k in active if st.items.get(k, {}).get("paths")]   # 実際に見つかった種類だけ
+        cfgsz = human(sz["config"]) if any(k not in ("history", "redact") for k in found) else "-"
+        hissz = human(sz["history"]) if "history" in found else "-"
+        red = redact_label(st.files["redact"], sz["redact"]) if "redact" in found else "-"
         print(f"{fit(st.title, 32)}{fit(state, 6)}{fit(cfgsz, 11, '>')}{fit(hissz, 11, '>')}{fit(red, 18, '>')}  {mark}".rstrip())
         if args.verbose:
             for k, it in st.items.items():

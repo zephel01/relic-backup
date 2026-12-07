@@ -75,8 +75,8 @@ sudo apt install restic        # Ubuntu
 brew install restic            # macOS
 
 # relic (add [tui] for the terminal UI)
-uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.3"
-# or: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.3"
+uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.4"
+# or: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.4"
 
 relic --version
 ```

@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-07
+
+### Fixed
+- Referenced scripts: the Codex notify target inside an app bundle (an 11.6 MB binary) was saved as a hook. Only text scripts (shebang or script extension, up to 1 MB) are included now; app bundles (`.app`), system / package-manager paths, binaries and data files are skipped.
+- Referenced scripts: symlinks are followed. A link into an app (e.g. iTerm2's `cc-status`) is skipped; a link to your own script saves the real file instead of the link.
+- `relic scan` / Web / TUI: a kind with no files found shows `-` instead of `0 B` (e.g. Crush history), so it is distinguishable from an empty file that exists.
+
+### Changed
+- CI no longer runs on tag pushes. The tagged commit is already tested on `main`, and the duplicate macOS job could wait several minutes for a GitHub runner.
+
 ## [0.1.3] - 2026-12-07
 
 ### Added
@@ -62,7 +72,8 @@ All notable changes to this project are documented here. The format is based on 
 - Scheduled runs: systemd user timer on Linux, launchd on macOS.
 - Tests (pytest; real backup/restore when restic is installed) and CI on Ubuntu and macOS.
 
-[Unreleased]: https://github.com/zephel01/relic-backup/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/zephel01/relic-backup/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/zephel01/relic-backup/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/zephel01/relic-backup/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/zephel01/relic-backup/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/zephel01/relic-backup/compare/v0.1.0...v0.1.1

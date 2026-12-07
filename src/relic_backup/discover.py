@@ -189,13 +189,41 @@ def referenced_scripts(tool: str, home_dir: Path | None = None) -> list[str]:
         return []
     out = []
     for p in found:
-        s = str(p)
-        # システムのコマンドや、パッケージ管理の下にあるものは入れない
-        if s.startswith(("/usr/", "/bin/", "/sbin/", "/opt/homebrew/", "/System/", "/Library/")) or "/node_modules/" in s:
-            continue
-        if s not in out:
-            out.append(s)
+        real = script_target(p)
+        if real and real not in out:
+            out.append(real)
     return out
+
+
+SCRIPT_EXTS = {".sh", ".bash", ".zsh", ".fish", ".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl", ".lua", ".ps1"}
+SKIP_PREFIXES = ("/usr/", "/bin/", "/sbin/", "/opt/", "/System/", "/Library/", "/Applications/", "/nix/", "/snap/")
+MAX_SCRIPT = 1 << 20
+
+
+def script_target(p: Path) -> str | None:
+    """保存する価値のある自作スクリプトなら実体のパスを返す。
+
+    リンクは実体をたどる。アプリの中（.app）・システムやパッケージ管理の下・バイナリ・大きなファイル・
+    スクリプトでないデータ（JSON など）は入れない（入れ直せば戻るもの、または設定ではないもの）。
+    """
+    try:
+        real = Path(os.path.realpath(p))
+        if not real.is_file():
+            return None
+        s = str(real)
+        if s.startswith(SKIP_PREFIXES) or ".app/" in s or "/node_modules/" in s or "/site-packages/" in s:
+            return None
+        if real.stat().st_size > MAX_SCRIPT:
+            return None
+        with real.open("rb") as f:
+            head = f.read(4096)
+    except OSError:
+        return None
+    if b"\0" in head:   # バイナリ（Mach-O・ELF など）
+        return None
+    if head.startswith(b"#!") or real.suffix.lower() in SCRIPT_EXTS:
+        return s
+    return None
 
 
 # ---- 入れているツールの一覧 ------------------------------------------------
