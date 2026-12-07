@@ -1,0 +1,10 @@
+name = "kimi"
+title = "Kimi CLI / Kimi Code"
+verified = false
+
+[paths]
+config = ["~/.kimi/config.toml", "~/.kimi-code/config.toml", "~/.kimi/agents", "~/.kimi-code/agents"]
+history = ["~/.kimi/sessions", "~/.kimi-code/sessions"]
+redact = ["~/.kimi/config.json", "~/.kimi-code/config.json"]
+secrets = ["~/.kimi/credentials", "~/.kimi-code/credentials"]
+exclude = ["~/.kimi/logs", "~/.kimi-code/logs"]

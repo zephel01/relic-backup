@@ -1,0 +1,10 @@
+name = "cline"
+title = "Cline（VS Code 拡張）"
+verified = false
+
+[paths]
+config = ["~/Documents/Cline/Rules", "~/Documents/Cline/Workflows", "~/.cline/rules"]
+history = ["~/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/tasks",
+           "~/.config/Code/User/globalStorage/saoudrizwan.claude-dev/tasks"]
+redact = ["~/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json",
+          "~/.config/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json"]

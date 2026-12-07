@@ -1,0 +1,9 @@
+name = "coderouter"
+title = "CodeRouter"
+verified = false
+note = "中身に合わせて調整する。JSON は全部キーを伏せて保存する"
+
+[paths]
+redact = ["~/.coderouter/*.json"]
+config = ["~/.coderouter/*.toml", "~/.coderouter/*.yaml", "~/.coderouter/*.yml", "~/.coderouter/plugins"]
+exclude = ["~/.coderouter/logs"]

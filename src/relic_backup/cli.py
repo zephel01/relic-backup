@@ -1,0 +1,155 @@
+"""relic コマンド。"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from . import __version__, config, runner, schedule
+from .restic import ResticError
+from .scan import human, scan_all
+
+
+def cmd_scan(args, cfg) -> int:
+    from .profiles import load_all
+    sel = runner.tool_selection(cfg, load_all())
+    print(f"{'ツール':<26}{'状態':<8}{'設定':>10}{'履歴':>12}{'伏せて保存':>12}  備考")
+    for st in scan_all():
+        if not st.installed and not args.all:
+            continue
+        s = sel[st.name]
+        state = ("対象" if s["enabled"] else "除外") if st.installed else "なし"
+        mark = "" if st.verified else "（場所は未確認）"
+        cfgsz = human(st.sizes["config"]) if s["config"] else "-"
+        hissz = human(st.sizes["history"]) if s["history"] else "-"
+        print(f"{st.title[:24]:<26}{state:<8}{cfgsz:>10}{hissz:>12}{st.files['redact']:>10} 件  {mark}")
+        if args.verbose:
+            for k, ps in st.paths.items():
+                for p in ps:
+                    print(f"    {k:<8}{p}")
+            for p in st.secrets_skipped:
+                print(f"    除外    {p}（認証情報）")
+    return 0
+
+
+def cmd_save(args, cfg) -> int:
+    res = runner.save(cfg, dests=args.dest or None, only=args.tool or None, dry_run=args.dry_run, echo=print)
+    return 0 if res and all(r.get("ok") for r in res) else 1
+
+
+def cmd_check(args, cfg) -> int:
+    return 0 if runner.check(cfg, dests=args.dest or None, echo=print) else 1
+
+
+def cmd_restore(args, cfg) -> int:
+    runner.restore(cfg, args.tool, Path(args.target).expanduser(), dest=args.dest, snapshot=args.snapshot, echo=print)
+    return 0
+
+
+def cmd_snapshots(args, cfg) -> int:
+    from .restic import Repo
+    for d in cfg.get("destinations", []):
+        if args.dest and d.get("name") not in args.dest:
+            continue
+        print(f"== {d['name']}")
+        for s in Repo(d).snapshots()[-args.n:]:
+            print(f"  {s.get('short_id')}  {s.get('time', '')[:19]}  {s.get('hostname')}")
+    return 0
+
+
+def cmd_init(args, cfg) -> int:
+    for name in args.dest or [d["name"] for d in cfg.get("destinations", [])]:
+        runner.init_dest(cfg, name, echo=print)
+    return 0
+
+
+def cmd_schedule(args, cfg) -> int:
+    if args.action == "install":
+        for m in schedule.install(cfg["schedule"]["time"]):
+            print(m)
+    elif args.action == "uninstall":
+        for m in schedule.uninstall():
+            print(m)
+    else:
+        print(schedule.status())
+    return 0
+
+
+def cmd_ui(args, cfg) -> int:
+    from .web.server import serve
+    serve(port=args.port, open_browser=not args.no_browser)
+    return 0
+
+
+def cmd_tui(args, cfg) -> int:
+    try:
+        from .tui import run
+    except ImportError:
+        print("TUI には textual が要る: pip install 'relic-backup[tui]'", file=sys.stderr)
+        return 2
+    run()
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="relic", description="AI ツールの設定と履歴をバックアップする")
+    ap.add_argument("--version", action="version", version=f"relic-backup {__version__}")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p = sub.add_parser("scan", help="入っているツールと、対象になるサイズを表示する")
+    p.add_argument("-a", "--all", action="store_true", help="入っていないツールも表示する")
+    p.add_argument("-v", "--verbose", action="store_true", help="パスも表示する")
+    p.set_defaults(fn=cmd_scan)
+
+    p = sub.add_parser("save", help="バックアップする")
+    p.add_argument("--dest", action="append", help="保存先の名前（複数可。省略で有効な保存先すべて）")
+    p.add_argument("--tool", action="append", help="このツールだけ（複数可）")
+    p.add_argument("-n", "--dry-run", action="store_true")
+    p.set_defaults(fn=cmd_save)
+
+    p = sub.add_parser("check", help="整合性の確認と取り出しテスト")
+    p.add_argument("--dest", action="append")
+    p.set_defaults(fn=cmd_check)
+
+    p = sub.add_parser("restore", help="ツール1つ分を別のフォルダに取り出す（元の場所は上書きしない）")
+    p.add_argument("tool")
+    p.add_argument("--target", required=True)
+    p.add_argument("--dest")
+    p.add_argument("--snapshot", default="latest")
+    p.set_defaults(fn=cmd_restore)
+
+    p = sub.add_parser("snapshots", help="スナップショットの一覧")
+    p.add_argument("--dest", action="append")
+    p.add_argument("-n", type=int, default=10)
+    p.set_defaults(fn=cmd_snapshots)
+
+    p = sub.add_parser("init", help="保存先の restic リポジトリを作る")
+    p.add_argument("--dest", action="append")
+    p.set_defaults(fn=cmd_init)
+
+    p = sub.add_parser("schedule", help="定期実行（systemd / launchd）")
+    p.add_argument("action", choices=["install", "uninstall", "status"])
+    p.set_defaults(fn=cmd_schedule)
+
+    p = sub.add_parser("ui", help="Web の設定画面（127.0.0.1）")
+    p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--no-browser", action="store_true")
+    p.set_defaults(fn=cmd_ui)
+
+    p = sub.add_parser("tui", help="ターミナルの設定画面")
+    p.set_defaults(fn=cmd_tui)
+
+    args = ap.parse_args(argv)
+    cfg = config.load()
+    try:
+        return args.fn(args, cfg)
+    except ResticError as e:
+        print(f"エラー: {e}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())

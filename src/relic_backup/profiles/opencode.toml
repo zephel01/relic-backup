@@ -1,0 +1,10 @@
+name = "opencode"
+title = "opencode"
+verified = true
+
+[paths]
+config = ["~/.config/opencode/opencode.json", "~/.config/opencode/opencode.jsonc", "~/.config/opencode/tui.json",
+          "~/.config/opencode/agent", "~/.config/opencode/command", "~/.config/opencode/plugin", "~/.config/opencode/AGENTS.md"]
+history = ["~/.local/share/opencode/opencode.db", "~/.local/share/opencode/storage", "~/.local/share/opencode/project"]
+secrets = ["~/.local/share/opencode/auth.json", "~/.local/share/opencode/mcp-auth.json"]
+exclude = ["~/.local/share/opencode/log", "~/.local/share/opencode/snapshot", "~/.local/share/opencode/tool-output"]

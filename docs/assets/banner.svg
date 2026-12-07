@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400" role="img" aria-label="relic-backup — Back up the settings and history of AI coding tools">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07101f"/>
+      <stop offset="0.55" stop-color="#0b1a33"/>
+      <stop offset="1" stop-color="#0f2547"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.22" cy="0.5" r="0.38">
+      <stop offset="0" stop-color="#fbbf24" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#fbbf24" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#5eead4" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="softglow" x="-20%" y="-50%" width="140%" height="200%">
+      <feGaussianBlur stdDeviation="2.2" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="title" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff7e0"/>
+      <stop offset="1" stop-color="#fbbf24"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="400" fill="url(#bg)"/>
+  <rect width="1280" height="400" fill="url(#grid)"/>
+  <rect width="1280" height="400" fill="url(#halo)"/>
+  <path d="M0 330 H1280" stroke="#fbbf24" stroke-opacity="0.14" stroke-width="1"/>
+  <path d="M0 70 H1280" stroke="#22d3ee" stroke-opacity="0.10" stroke-width="1"/>
+
+  <!-- emblem: reliquary box with history lines and a lock -->
+  <g transform="translate(160 200)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g filter="url(#glow)" stroke="#fbbf24" stroke-width="4">
+      <path d="M-100 -40 L-80 -96 H80 L100 -40"/>
+      <rect x="-100" y="-40" width="200" height="140" rx="10"/>
+    </g>
+    <path d="M-86 -26 H86 V86 H-86 Z" stroke="#fbbf24" stroke-opacity="0.3" stroke-width="1.5"/>
+    <!-- history lines (sessions) -->
+    <g stroke="#e0f7ff" stroke-width="3" filter="url(#softglow)">
+      <path d="M-66 -6 H10"/><path d="M-66 14 H-6"/><path d="M-66 34 H16"/><path d="M-66 54 H-16"/>
+    </g>
+    <g stroke="#7dd3fc" stroke-width="2.5">
+      <path d="M-62 -78 H-10"/><path d="M4 -78 H56"/>
+    </g>
+    <!-- lock -->
+    <g stroke="#22d3ee" stroke-width="4" filter="url(#softglow)">
+      <rect x="30" y="22" width="44" height="38" rx="6"/>
+      <path d="M38 22 V10 C38 -6 66 -6 66 10 V22"/>
+      <path d="M52 36 V46"/>
+    </g>
+  </g>
+
+  <g font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif">
+    <text x="340" y="178" font-size="76" font-weight="700" fill="url(#title)" letter-spacing="-1.5" filter="url(#softglow)">relic-backup</text>
+    <text x="344" y="226" font-size="25" fill="#cbd5e1">Back up the settings &amp; history of your AI coding tools</text>
+  </g>
+
+  <g font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'DejaVu Sans Mono', monospace" font-size="17">
+    <g transform="translate(344 262)">
+      <rect width="250" height="40" rx="20" fill="#22d3ee" fill-opacity="0.08" stroke="#22d3ee" stroke-opacity="0.55"/>
+      <circle cx="22" cy="20" r="5" fill="#22d3ee" filter="url(#softglow)"/>
+      <text x="38" y="26" fill="#a5f3fc">scan · find tools</text>
+    </g>
+    <g transform="translate(610 262)">
+      <rect width="250" height="40" rx="20" fill="#fbbf24" fill-opacity="0.08" stroke="#fbbf24" stroke-opacity="0.55"/>
+      <circle cx="22" cy="20" r="5" fill="#fbbf24" filter="url(#softglow)"/>
+      <text x="38" y="26" fill="#fde68a">save · keys redacted</text>
+    </g>
+    <g transform="translate(876 262)">
+      <rect width="260" height="40" rx="20" fill="#a78bfa" fill-opacity="0.08" stroke="#a78bfa" stroke-opacity="0.55"/>
+      <circle cx="22" cy="20" r="5" fill="#a78bfa" filter="url(#softglow)"/>
+      <text x="38" y="26" fill="#ddd6fe">check · test restore</text>
+    </g>
+  </g>
+
+  <g font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'DejaVu Sans Mono', monospace" font-size="14" fill="#64748b">
+    <text x="344" y="358">Claude Code · Codex · Grok · Gemini CLI · opencode · …</text>
+    <text x="1236" y="358" text-anchor="end">restic · NAS / local / S3 / B2 / SFTP</text>
+  </g>
+</svg>

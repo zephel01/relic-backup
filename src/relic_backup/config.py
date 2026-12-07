@@ -1,0 +1,131 @@
+"""設定ファイル（~/.config/relic/config.toml）の読み書き。
+
+書き出しは標準ライブラリだけで行うため、この設定で使う形（表・表の配列・文字列・
+数値・真偽値・文字列の配列・インラインの文字列表）だけに対応した最小の TOML 出力を持つ。
+"""
+
+from __future__ import annotations
+
+import copy
+import os
+import tomllib
+from pathlib import Path
+from typing import Any
+
+from . import paths
+
+DEFAULT: dict[str, Any] = {
+    "general": {"host_label": ""},
+    "retention": {"daily": 14, "weekly": 8, "monthly": 12},
+    "schedule": {"enabled": False, "time": "03:45"},
+    "check": {"read_subset": "5%", "restore_test_files": 10},
+    "tools": {},
+    "destinations": [],
+}
+
+DEST_TYPES = ("local", "sftp", "s3", "b2", "rest")
+
+
+def load(path: Path | None = None) -> dict[str, Any]:
+    path = path or paths.config_file()
+    cfg = copy.deepcopy(DEFAULT)
+    if path.exists():
+        with path.open("rb") as f:
+            data = tomllib.load(f)
+        for k, v in data.items():
+            if isinstance(v, dict) and isinstance(cfg.get(k), dict):
+                cfg[k].update(v)
+            else:
+                cfg[k] = v
+    return cfg
+
+
+def save(cfg: dict[str, Any], path: Path | None = None) -> Path:
+    path = path or paths.config_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(dumps(cfg), encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    tmp.replace(path)
+    return path
+
+
+def validate(cfg: dict[str, Any]) -> list[str]:
+    """設定の誤りを日本語のメッセージで返す。空なら問題なし。"""
+    errs: list[str] = []
+    names = set()
+    for i, d in enumerate(cfg.get("destinations", [])):
+        label = d.get("name") or f"#{i + 1}"
+        if not d.get("name"):
+            errs.append(f"保存先 {label}: 名前がない")
+        elif d["name"] in names:
+            errs.append(f"保存先 {label}: 名前が重複している")
+        names.add(d.get("name"))
+        if d.get("type") not in DEST_TYPES:
+            errs.append(f"保存先 {label}: 種類は {', '.join(DEST_TYPES)} のどれか")
+        if not d.get("repository"):
+            errs.append(f"保存先 {label}: リポジトリの場所がない")
+        pw = d.get("password", "")
+        if not pw or not str(pw).startswith(("op://", "file:", "env:")):
+            errs.append(f"保存先 {label}: パスワードは op://… / file:… / env:… で指定する")
+    t = str(cfg.get("schedule", {}).get("time", ""))
+    if len(t) != 5 or t[2] != ":" or not (t[:2].isdigit() and t[3:].isdigit()) or int(t[:2]) > 23 or int(t[3:]) > 59:
+        errs.append("スケジュールの時刻は HH:MM で指定する")
+    for k in ("daily", "weekly", "monthly"):
+        v = cfg.get("retention", {}).get(k)
+        if not isinstance(v, int) or v < 0:
+            errs.append(f"世代数 {k} は 0 以上の整数")
+    return errs
+
+
+# ---- 最小の TOML 出力 -------------------------------------------------------
+
+def _q(s: str) -> str:
+    out = s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\t", "\\t")
+    return f'"{out}"'
+
+
+def _val(v: Any) -> str:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return str(v)
+    if isinstance(v, str):
+        return _q(v)
+    if isinstance(v, (list, tuple)):
+        return "[" + ", ".join(_val(x) for x in v) + "]"
+    if isinstance(v, dict):
+        return "{ " + ", ".join(f"{_key(k)} = {_val(x)}" for k, x in v.items()) + " }"
+    raise TypeError(f"TOML に書けない値: {v!r}")
+
+
+def _key(k: str) -> str:
+    return k if k.replace("-", "").replace("_", "").isalnum() and k.isascii() else _q(k)
+
+
+def dumps(cfg: dict[str, Any]) -> str:
+    lines = ["# relic-backup の設定。relic ui / relic tui からも編集できる", ""]
+    for sect in ("general", "retention", "schedule", "check"):
+        if sect in cfg:
+            lines.append(f"[{sect}]")
+            for k, v in cfg[sect].items():
+                lines.append(f"{_key(k)} = {_val(v)}")
+            lines.append("")
+    for name, t in sorted(cfg.get("tools", {}).items()):
+        lines.append(f"[tools.{_key(name)}]")
+        for k, v in t.items():
+            lines.append(f"{_key(k)} = {_val(v)}")
+        lines.append("")
+    for d in cfg.get("destinations", []):
+        lines.append("[[destinations]]")
+        for k, v in d.items():
+            lines.append(f"{_key(k)} = {_val(v)}")
+        lines.append("")
+    extra = {k: v for k, v in cfg.items()
+             if k not in ("general", "retention", "schedule", "check", "tools", "destinations")}
+    for k, v in extra.items():
+        if isinstance(v, dict):
+            lines.append(f"[{_key(k)}]")
+            lines += [f"{_key(a)} = {_val(b)}" for a, b in v.items()]
+            lines.append("")
+    return "\n".join(lines).rstrip() + "\n"

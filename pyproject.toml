@@ -1,0 +1,40 @@
+[project]
+name = "relic-backup"
+dynamic = ["version"]
+description = "Back up the settings and history of AI coding tools (Claude Code, Codex, Grok, Gemini CLI, ...) with restic"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+tui = ["textual>=0.80"]
+
+[project.scripts]
+relic = "relic_backup.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project.urls]
+Homepage = "https://github.com/zephel01/relic-backup"
+Changelog = "https://github.com/zephel01/relic-backup/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "src/relic_backup/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/relic_backup"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

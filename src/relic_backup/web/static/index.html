@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>relic-backup</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">relic</span><span class="sub">AI ツールの設定と履歴のバックアップ</span></div>
+  <div class="status" id="status">読み込み中…</div>
+  <div class="actions">
+    <button id="btn-dry" class="ghost">対象を確認（dry-run）</button>
+    <button id="btn-check" class="ghost">整合性を確認</button>
+    <button id="btn-save" class="primary">今すぐ保存</button>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button data-tab="tools" class="on">ツール</button>
+  <button data-tab="dests">保存先</button>
+  <button data-tab="sched">スケジュールと世代</button>
+  <button data-tab="log">実行ログ</button>
+</nav>
+
+<main>
+  <div id="banner" class="banner hidden"></div>
+
+  <section id="tab-tools" class="tab on">
+    <p class="hint">入っているツールは自動で見つける。設定と履歴は別々に選べる。認証情報（.credentials.json・auth.json など）は選択に関係なく保存しない。</p>
+    <label class="inline"><input type="checkbox" id="show-all"> 入っていないツールも表示</label>
+    <table class="tools">
+      <thead><tr><th>ツール</th><th>対象</th><th>設定</th><th>履歴</th><th class="num">設定のサイズ</th><th class="num">履歴のサイズ</th><th class="num">伏せて保存</th></tr></thead>
+      <tbody id="tools-body"></tbody>
+    </table>
+  </section>
+
+  <section id="tab-dests" class="tab">
+    <p class="hint">複数の保存先に同じ内容を送る（例：NAS と外付け HDD とクラウド）。パスワードや鍵は <code>op://…</code>（1Password）、<code>file:…</code>、<code>env:…</code> で参照し、値そのものは書かない。</p>
+    <div id="dests"></div>
+    <div class="row">
+      <button id="add-local" class="ghost">＋ フォルダ・NAS・外付け HDD</button>
+      <button id="add-s3" class="ghost">＋ S3 互換（R2 など）</button>
+      <button id="add-b2" class="ghost">＋ Backblaze B2</button>
+      <button id="add-sftp" class="ghost">＋ SFTP</button>
+    </div>
+  </section>
+
+  <section id="tab-sched" class="tab">
+    <div class="grid2">
+      <div class="card">
+        <h3>定期実行</h3>
+        <label class="inline"><input type="checkbox" id="sched-enabled"> 毎日実行する</label>
+        <label>時刻 <input type="time" id="sched-time"></label>
+        <p class="hint">「設定を保存」で登録・解除まで行う。登録先：Linux は systemd のユーザータイマー、macOS は launchd。状態：<b id="sched-status"></b></p>
+        <div class="row"><button id="sched-install" class="ghost">登録する</button><button id="sched-uninstall" class="ghost">登録を外す</button></div>
+        <p class="hint warn">定期実行のときは 1Password にサインインできないので、パスワードは file:… か 1Password のサービスアカウントで渡す。</p>
+      </div>
+      <div class="card">
+        <h3>世代の残し方</h3>
+        <label>日次 <input type="number" min="0" id="keep-daily"></label>
+        <label>週次 <input type="number" min="0" id="keep-weekly"></label>
+        <label>月次 <input type="number" min="0" id="keep-monthly"></label>
+        <h3>確認</h3>
+        <label>実データを読む割合 <input type="text" id="check-subset" placeholder="5%"></label>
+        <label>取り出しテストのファイル数 <input type="number" min="0" id="check-files"></label>
+        <h3>その他</h3>
+        <label>ホスト名の表示（空ならマシン名） <input type="text" id="host-label"></label>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-log" class="tab">
+    <div class="card"><h3>前回の実行</h3><div id="last-run"></div></div>
+    <div class="card"><h3>実行中のログ</h3><pre id="joblog"></pre></div>
+  </section>
+</main>
+
+<footer class="bottom">
+  <span id="cfgpath"></span>
+  <span id="dirty" class="hidden">未保存の変更あり</span>
+  <button id="btn-revert" class="ghost">元に戻す</button>
+  <button id="btn-apply" class="primary">設定を保存</button>
+</footer>
+<script src="/app.js"></script>
+</body>
+</html>
