@@ -1,7 +1,6 @@
 name = "qwen-code"
 title = "Qwen Code"
-verified = false
-note = "Gemini CLI と同じ構成と仮定している"
+verified = true
 
 [paths]
 config = ["~/.qwen/QWEN.md", "~/.qwen/commands", "~/.qwen/agents"]

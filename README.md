@@ -72,8 +72,8 @@ sudo apt install restic        # Ubuntu
 brew install restic            # macOS
 
 # relic (add [tui] for the terminal UI)
-uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.0"
-# or: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.0"
+uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.1"
+# or: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.1"
 
 relic --version
 ```
@@ -117,13 +117,14 @@ First setup (example: NAS + Cloudflare R2):
 | Claude Code | settings.json, CLAUDE.md, agents, commands, skills, hooks | projects (sessions), history.jsonl | `~/.claude.json` saved redacted |
 | Claude Desktop | MCP config | — | Conversations live on the server |
 | Codex CLI | config.toml, AGENTS.md, prompts, skills | sessions, history.jsonl | Honors `CODEX_HOME` |
-| Grok (Grok Build / grok-cli) | settings, skills, plugins | sessions | Honors `GROK_HOME`; user-settings.json redacted |
+| Grok (Grok Build / grok-cli) | settings, skills, plugins | sessions | Honors `GROK_HOME`; user-settings.json and config.toml redacted |
 | Gemini CLI | GEMINI.md, commands, extensions | tmp (chats) | settings.json redacted |
 | opencode | opencode.json, agent, command, plugin | opencode.db, storage | |
 | claude-code-router (CCR) | plugins | — | config.json redacted |
 | Aider | model settings | — | `.aider.conf.yml` redacted; history lives in each project |
 | Ollama | — | CLI input history | Models are not included |
-| Qwen Code, Kimi, Crush, Cursor, Cline, CodeRouter, LM Studio | per profile | per profile | **Paths not yet verified** (shown in the UI). Check with `relic scan -v` and override if needed |
+| CodeRouter | plugins | — | All `~/.coderouter/*.{yaml,yml,toml,json}` redacted |
+| Qwen Code, Kimi, Crush, Cursor, Cline, LM Studio | per profile | per profile | Paths verified on macOS. Check with `relic scan -v` and override if needed |
 
 Profiles live in `src/relic_backup/profiles/*.toml`. A TOML file with the same name in `~/.config/relic/profiles/` overrides it.
 

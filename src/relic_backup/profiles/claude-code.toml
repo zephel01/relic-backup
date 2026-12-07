@@ -10,4 +10,4 @@ history = ["~/.claude/projects", "~/.claude/history.jsonl", "~/.claude/todos"]
 redact = ["~/.claude.json"]
 secrets = ["~/.claude/.credentials.json"]
 exclude = ["~/.claude/shell-snapshots", "~/.claude/statsig", "~/.claude/ide", "~/.claude/plugins/marketplaces",
-           "~/.claude/plugins/cache"]
+           "~/.claude/plugins/cache", "~/.claude/plugins/*cache*.json"]

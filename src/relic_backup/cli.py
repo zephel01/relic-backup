@@ -8,13 +8,13 @@ from pathlib import Path
 
 from . import __version__, config, runner, schedule
 from .restic import ResticError
-from .scan import human, scan_all
+from .scan import fit, human, redact_label, scan_all
 
 
 def cmd_scan(args, cfg) -> int:
     from .profiles import load_all
     sel = runner.tool_selection(cfg, load_all())
-    print(f"{'ツール':<26}{'状態':<8}{'設定':>10}{'履歴':>12}{'伏せて保存':>12}  備考")
+    print(f"{fit('ツール', 32)}{fit('状態', 6)}{fit('設定', 11, '>')}{fit('履歴', 11, '>')}{fit('伏せて保存', 18, '>')}  備考")
     for st in scan_all():
         if not st.installed and not args.all:
             continue
@@ -23,7 +23,8 @@ def cmd_scan(args, cfg) -> int:
         mark = "" if st.verified else "（場所は未確認）"
         cfgsz = human(st.sizes["config"]) if s["config"] else "-"
         hissz = human(st.sizes["history"]) if s["history"] else "-"
-        print(f"{st.title[:24]:<26}{state:<8}{cfgsz:>10}{hissz:>12}{st.files['redact']:>10} 件  {mark}")
+        red = redact_label(st.files["redact"], st.sizes["redact"]) if s["config"] else "-"
+        print(f"{fit(st.title, 32)}{fit(state, 6)}{fit(cfgsz, 11, '>')}{fit(hissz, 11, '>')}{fit(red, 18, '>')}  {mark}")
         if args.verbose:
             for k, ps in st.paths.items():
                 for p in ps:
@@ -35,6 +36,8 @@ def cmd_scan(args, cfg) -> int:
 
 def cmd_save(args, cfg) -> int:
     res = runner.save(cfg, dests=args.dest or None, only=args.tool or None, dry_run=args.dry_run, echo=print)
+    if args.dry_run and not res:
+        return 0
     return 0 if res and all(r.get("ok") for r in res) else 1
 
 

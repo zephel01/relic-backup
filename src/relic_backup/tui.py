@@ -27,7 +27,7 @@ from textual.widgets import (
 from . import config, runner, schedule
 from .profiles import load_all
 from .restic import ResticError
-from .scan import human, scan_all
+from .scan import human, redact_label, scan_all
 
 DEST_TYPES = [(t, t) for t in config.DEST_TYPES]
 
@@ -151,7 +151,7 @@ class RelicTUI(App):
             yes = lambda b: "●" if b else "・"  # noqa: E731
             note = ("" if st.verified else "場所は未確認 ") + st.note
             t.add_row(st.title, yes(s["enabled"]), yes(s["config"]), yes(s["history"]),
-                      human(st.sizes["config"]), human(st.sizes["history"]), f"{st.files['redact']} 件", note[:40], key=name)
+                      human(st.sizes["config"]), human(st.sizes["history"]), redact_label(st.files["redact"], st.sizes["redact"]), note[:40], key=name)
         if row is not None and t.row_count:
             t.move_cursor(row=min(row, t.row_count - 1))
 

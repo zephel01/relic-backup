@@ -1,6 +1,6 @@
 name = "kimi"
 title = "Kimi CLI / Kimi Code"
-verified = false
+verified = true
 
 [paths]
 config = ["~/.kimi/config.toml", "~/.kimi-code/config.toml", "~/.kimi/agents", "~/.kimi-code/agents"]

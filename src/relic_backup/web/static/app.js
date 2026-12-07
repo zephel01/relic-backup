@@ -96,7 +96,7 @@ function renderTools() {
     tb.append(el("tr", { class: t.installed ? "" : "absent" }, nameCell, cb("enabled"), cb("config"), cb("history"),
       el("td", { class: "num", text: s.config ? t.human.config : "-" }),
       el("td", { class: "num", text: s.history ? t.human.history : "-" }),
-      el("td", { class: "num", text: s.config ? `${t.files.redact} 件` : "-" })));
+      el("td", { class: "num", text: s.config && t.files.redact ? `${t.files.redact} 件 / ${t.human.redact}` : "-" })));
   }
 }
 

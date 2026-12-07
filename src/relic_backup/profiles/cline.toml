@@ -1,6 +1,6 @@
 name = "cline"
 title = "Cline（VS Code 拡張）"
-verified = false
+verified = true
 
 [paths]
 config = ["~/Documents/Cline/Rules", "~/Documents/Cline/Workflows", "~/.cline/rules"]

@@ -131,9 +131,16 @@ def save(cfg: dict[str, Any], dests: list[str] | None = None, only: list[str] | 
     results: list[dict[str, Any]] = []
     with run_lock():
         targets = _dests(cfg, dests)
-        if not targets:
+        if not targets and not dry_run:
             raise ResticError("保存先が1つもない（relic ui で追加する）")
         plan = build_plan(cfg, log, only)
+        if dry_run:
+            for src, _, n in plan.redacted:
+                log(f"伏せて保存: {src}（伏せた値 {n} 件）")
+        if not targets:
+            log("保存先が未設定なので、対象の確認だけ行った（relic ui で保存先を追加する）")
+            shutil.rmtree(P.staging_dir(), ignore_errors=True)
+            return results
         tmp = Path(tempfile.mkdtemp(prefix="relic-"))
         try:
             files_from = tmp / "files.txt"

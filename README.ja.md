@@ -71,8 +71,8 @@ sudo apt install restic        # Ubuntu
 brew install restic            # macOS
 
 # relic 本体（TUI も使うなら [tui] を付ける）
-uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.0"
-# または: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.0"
+uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.1"
+# または: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.1"
 
 relic --version
 ```
@@ -156,13 +156,14 @@ relic ui --no-browser                    # サーバーで。表示された URL
 | Claude Code | settings.json、CLAUDE.md、agents、commands、skills、hooks | projects（セッション）、history.jsonl | `~/.claude.json` はキーを伏せて保存 |
 | Claude Desktop | MCP の設定 | ― | 会話はサーバー側 |
 | Codex CLI | config.toml、AGENTS.md、prompts、skills | sessions、history.jsonl | `CODEX_HOME` に対応 |
-| Grok（Grok Build / grok-cli） | settings、skills、plugins | sessions | `GROK_HOME` に対応。user-settings.json はキーを伏せる |
+| Grok（Grok Build / grok-cli） | settings、skills、plugins | sessions | `GROK_HOME` に対応。user-settings.json と config.toml はキーを伏せる |
 | Gemini CLI | GEMINI.md、commands、extensions | tmp（チャット） | settings.json はキーを伏せる |
 | opencode | opencode.json、agent、command、plugin | opencode.db、storage | |
 | claude-code-router（CCR） | plugins | ― | config.json はキーを伏せる |
 | Aider | model settings | ― | `.aider.conf.yml` はキーを伏せる。履歴は各プロジェクト側 |
 | Ollama | ― | CLI の入力履歴 | モデル本体は対象外 |
-| Qwen Code・Kimi・Crush・Cursor・Cline・CodeRouter・LM Studio | 〃 | 〃 | **場所は未確認**（画面に表示される）。`relic scan -v` で確かめて、違っていれば下の方法で直す |
+| CodeRouter | plugins | ― | `~/.coderouter/` の YAML・TOML・JSON はすべてキーを伏せる |
+| Qwen Code・Kimi・Crush・Cursor・Cline・LM Studio | 〃 | 〃 | 場所は macOS で確認済み。`relic scan -v` で確かめて、違っていれば下の方法で直す |
 
 ツールの定義は `src/relic_backup/profiles/*.toml`。`~/.config/relic/profiles/` に同じ名前の TOML を置くと上書きできる。
 
