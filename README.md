@@ -34,6 +34,7 @@ When a dev machine's disk dies, your code is still on GitHub, but your agent ins
 - [Supported tools](#supported-tools)
 - [Configuration](#configuration)
 - [Notes](#notes)
+- [Documentation](#documentation)
 - [Development](#development)
 - [License](#license)
 
@@ -167,9 +168,15 @@ relic ui --no-browser                  # on the server; open the printed URL loc
 ## Notes
 
 - **Scheduled runs cannot sign in to 1Password.** For destinations used by the schedule, pass the password via `file:` (mode 600) or a 1Password service account.
-- **Scope cloud keys tightly** — one bucket only, and without delete permission if possible (check that restic still works with your provider).
+- **Scope cloud keys to one bucket.** Delete permission is required, because relic prunes old snapshots after every save. For backups a compromised machine cannot delete, use storage-side protection (NAS snapshots, S3 versioning, R2 bucket locks).
 - **Redacted copies have no keys.** After restoring, put the keys back.
 - History contains your conversations verbatim. Keep destinations readable only by you (restic repositories are encrypted).
+
+## Documentation
+
+| | English | 日本語 |
+|---|---|---|
+| Backup guide (destinations, keys, scheduling, restore, troubleshooting) | [guide.md](docs/en/guide.md) | [guide.md](docs/ja/guide.md) |
 
 ## Development
 

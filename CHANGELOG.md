@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+### Added
+- Backup guide in `docs/ja/guide.md` and `docs/en/guide.md`: destination setup (USB HDD, NAS via NFS/SMB/SFTP/rest-server, S3, S3-compatible, Cloudflare R2, Backblaze B2), passwords and keys, scheduling, retention, check, restore and troubleshooting.
+
+### Fixed
+- README: cloud keys need delete permission because `relic save` prunes old snapshots; the previous advice to remove it would make saves fail.
+
 ## [0.1.0] - 2026-12-07
 
 ### Added
