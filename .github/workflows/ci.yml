@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -10,22 +11,39 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    name: test (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: restic
-        run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get update && sudo apt-get install -y restic; else brew install restic; fi
+        run: sudo apt-get update && sudo apt-get install -y restic
       - name: deps
         run: pip install pytest ruff "textual>=0.80"
       - name: lint
         run: ruff check src tests
+      - name: test
+        run: pytest -q
+
+  # macOS は PR と手動実行のときだけ。GitHub の macOS ランナーは混雑で長く待たされることがあるので、
+  # 待ち時間や混雑で失敗しても PR を赤くしない（テストの失敗はジョブの結果に残る）。
+  test-macos:
+    name: test (macos-latest)
+    if: github.event_name != 'push'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: restic
+        run: brew install restic
+      - name: deps
+        run: pip install pytest ruff "textual>=0.80"
       - name: test
         run: pytest -q

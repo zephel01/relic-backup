@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+### Changed
+- CI: pushes to `main` run only the Ubuntu job. The macOS job runs on pull requests and manual runs, with `continue-on-error`, because GitHub's hosted macOS runners were often queued until the job was cancelled.
+
 ## [0.1.5] - 2026-12-08
 
 ### Added
