@@ -92,7 +92,7 @@ class Plan:
     includes: list[Path] = field(default_factory=list)
     excludes: list[str] = field(default_factory=list)
     redacted: list[tuple[Path, Path, int]] = field(default_factory=list)   # (元, コピー, 伏せた数)
-    secret_hits: list[tuple[Path, int]] = field(default_factory=list)
+    secret_hits: list[tuple[Path, int, dict[str, int]]] = field(default_factory=list)
     tools: list[str] = field(default_factory=list)
 
 
@@ -138,8 +138,9 @@ def build_plan(cfg: dict[str, Any], log: Log, only: list[str] | None = None) -> 
     plain = [p for p in plan.includes if staging not in p.parents and p != staging]
     plan.secret_hits = scan_paths(plain)
     log(f"対象: {len(plan.tools)} ツール、{len(plan.includes)} パス（キーを伏せたコピー {len(plan.redacted)} 件）")
-    for path, n in plan.secret_hits[:20]:
-        log(f"注意: 秘密らしい値が {n} 件ある: {path}")
+    for path, n, kinds in plan.secret_hits[:20]:
+        detail = "、".join(f"{k} {v}" for k, v in kinds.items())
+        log(f"注意: 秘密らしい値が {n} 件ある（{detail}）: {path}")
     return plan
 
 
@@ -206,7 +207,7 @@ def save(cfg: dict[str, Any], dests: list[str] | None = None, only: list[str] | 
 
 def _write_last_run(results: list[dict[str, Any]], plan: Plan) -> None:
     data = {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "results": results, "tools": plan.tools,
-            "secret_warnings": [{"path": str(p), "count": n} for p, n in plan.secret_hits]}
+            "secret_warnings": [{"path": str(p), "count": n, "kinds": k} for p, n, k in plan.secret_hits]}
     P.state_dir().mkdir(parents=True, exist_ok=True)
     P.last_run_file().write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 

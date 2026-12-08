@@ -502,3 +502,27 @@ def test_scan_shows_dash_when_not_found(home, capsys):
     assert cli.main(["scan"]) == 0
     row = next(ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("Crush"))
     assert "0 B" not in row and row.split()[2:4] == ["-", "-"]
+
+
+def test_secret_scan_kinds_and_dummies(home, tmp_path):
+    from relic_backup.secrets import is_dummy, scan_text_kinds
+    real_aws = "AKIA" + "Q7XK2M9PZT4WN8RB"
+    text = "\n".join([
+        "aws_access_key_id = AKIAABCDEFGHIJKLMNOP",      # 連番のダミー
+        "example: AKIAIOSFODNN7EXAMPLE",                # AWS ドキュメントの例
+        "token = sk-ant-" + "x" * 30,                   # 同じ文字の繰り返し
+        "key = sk-proj-YOUR_API_KEY_HERE_0000000000",   # 置き換え用の例
+        "real = " + real_aws,
+        "gh = ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7",
+    ])
+    kinds = scan_text_kinds(text)
+    assert kinds == {"AWS アクセスキー ID": 1, "GitHub": 1}
+    assert is_dummy("AKIAABCDEFGHIJKLMNOP") and not is_dummy(real_aws)
+    # 保存時の警告に種類が出る
+    (home / ".claude/projects/p").mkdir(parents=True)
+    (home / ".claude/projects/p/s.jsonl").write_text(text)
+    logs: list[str] = []
+    plan = runner.build_plan(config.load(), logs.append)
+    hit = [h for h in plan.secret_hits if h[0].name == "s.jsonl"]
+    assert hit and hit[0][1] == 2 and hit[0][2]["GitHub"] == 1
+    assert any("（GitHub 1、AWS アクセスキー ID 1）" in m for m in logs)

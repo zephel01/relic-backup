@@ -266,7 +266,7 @@ function renderLog() {
       el("span", { text: r.ok ? `snapshot ${r.snapshot} / 新規 ${r.files_new ?? "-"} / 変更 ${r.files_changed ?? "-"}` : (r.error || "") })));
   }
   for (const w of lr.secret_warnings || []) {
-    box.append(el("div", { class: "res" }, el("span", { class: "ng", text: "注意" }), el("span", { text: `秘密らしい値 ${w.count} 件: ${w.path}` })));
+    box.append(el("div", { class: "res" }, el("span", { class: "ng", text: "注意" }), el("span", { text: `秘密らしい値 ${w.count} 件${w.kinds ? "（" + Object.entries(w.kinds).map(([k, v]) => `${k} ${v}`).join("、") + "）" : ""}: ${w.path}` })));
   }
   $("joblog").textContent = (S.job.lines || []).join("\n") || "（なし）";
 }

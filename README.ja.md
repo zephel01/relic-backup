@@ -74,8 +74,8 @@ sudo apt install restic        # Ubuntu
 brew install restic            # macOS
 
 # relic 本体（TUI も使うなら [tui] を付ける）
-uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.4"
-# または: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.4"
+uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.5"
+# または: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.5"
 
 relic --version
 ```
@@ -192,6 +192,7 @@ relic ui --no-browser                    # サーバーで。表示された URL
 | | 日本語 | English |
 |---|---|---|
 | バックアップガイド（保存先・鍵・定期実行・取り出し・困ったとき） | [guide.md](docs/ja/guide.md) | [guide.md](docs/en/guide.md) |
+| Cloudflare R2 を保存先にする（バケット・トークンの作り方、テスト結果） | [cloudflare-r2.md](docs/ja/cloudflare-r2.md) | [cloudflare-r2.md](docs/en/cloudflare-r2.md) |
 
 ## 開発
 

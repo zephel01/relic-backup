@@ -2,7 +2,7 @@
 
 How to keep the settings and history of your AI coding tools safe with relic-backup: destinations, passwords and keys, daily operation, and restoring.
 
-- Applies to: v0.1.4
+- Applies to: v0.1.5
 - Command list: [README](../../README.md#quick-start)
 
 > [!NOTE]
@@ -203,7 +203,7 @@ enabled = true
 4. `<account_id>` is shown on the R2 page of the dashboard.
 
 > [!NOTE]
-> R2 is not covered by restic's official documentation. It is expected to work as S3-compatible but was not tested on real hardware as of v0.1.4. Try `relic init --dest r2` → `relic save --dest r2` → `relic check --dest r2` first.
+> Saving, `relic check` and restoring with R2 were tested on macOS on 2026-12-08. Step-by-step setup and results: [Using Cloudflare R2 as a destination](cloudflare-r2.md).
 
 ## 3. Passwords and keys
 
