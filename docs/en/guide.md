@@ -2,7 +2,7 @@
 
 How to keep the settings and history of your AI coding tools safe with relic-backup: destinations, passwords and keys, daily operation, and restoring.
 
-- Applies to: v0.1.6
+- Applies to: v0.1.7
 - Command list: [README](../../README.md#quick-start)
 
 > [!NOTE]
@@ -56,7 +56,7 @@ Configure destinations in `relic ui` (Destinations tab), `relic tui`, or `[[dest
 |---|---|---|
 | `name` | yes | Destination name, used with `--dest` |
 | `type` | yes | `local` / `sftp` / `s3` / `b2` / `rest` |
-| `repository` | yes | restic repository location |
+| `repository` | yes | restic repository location. Local destinations may use `~` (v0.1.7 and later; write an absolute path on v0.1.6 and earlier) |
 | `password` | yes | Reference to the repository password: `op://` / `file:` / `env:` ([section 3](#3-passwords-and-keys)) |
 | `env` | | Environment variables for restic (cloud keys, …). Values may be references or plain strings |
 | `marker` | | Marker file. If it is missing, this destination is skipped |
@@ -118,12 +118,27 @@ Linux NFS fstab example (`nofail` and `_netdev` keep boot going when the NAS is 
 nas.lan:/mnt/pool/backup  /mnt/nas-backup  nfs  defaults,_netdev,nofail,x-systemd.device-timeout=10s  0  0
 ```
 
+Mounting NFS on macOS (if the Mac's UID differs from the owner on the NAS, use Mapall below):
+
+```bash
+mkdir -p ~/nas
+sudo mount -t nfs -o resvport,rw,nolocks,locallocks nas.lan:/mnt/pool/backup/relic ~/nas
+```
+
 On macOS, mounting SMB via Finder's "Connect to Server" gives `/Volumes/<share>`. It may be gone after logging in again, so always use a marker.
 
 On the NAS side:
 
 - **Enable NAS snapshots** (periodic ZFS snapshots on TrueNAS). If the dev machine is compromised and the repository deleted, you can still recover from the NAS.
 - Use a dedicated dataset / share for relic, writable only from your dev machines.
+- **Permission denied on a TrueNAS NFS share**: NFS compares owners by UID, so a Mac (UID 501) and Linux (UID 1000) cannot both write. Set the relic dataset to the owning user and group with mode 770, and set that user as the share's Mapall user / group. Allow only the IPs of your machines.
+
+Results on the author's setup (TrueNAS over NFS, 2026-12-08 to 12-09):
+
+| Machine | First save | Second save | check / restore | Marker |
+|---|---|---|---|---|
+| Mac (14 tools) | about 28 s, 25,390 new files | about 22 s, 0 new, 16 changed | identical | stopped when unmounted |
+| Ubuntu Server 26.04 (Claude Code only) | about 16 s to both NAS and R2 | about 12 s | identical | — |
 
 ### NAS (SFTP)
 
