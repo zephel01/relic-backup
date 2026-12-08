@@ -74,11 +74,13 @@ sudo apt install restic        # Ubuntu
 brew install restic            # macOS
 
 # relic 本体（TUI も使うなら [tui] を付ける）
-uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.5"
-# または: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.5"
+uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.6"
+# または: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.6"
 
 relic --version
 ```
+
+タグを指定して入れた場合、`uv tool upgrade` では新しい版にならない。新しい版が出たら、同じコマンドのタグを変えて `uv tool install --force` で入れ直す。
 
 ## 使い方
 

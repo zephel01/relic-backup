@@ -186,14 +186,20 @@ def save(cfg: dict[str, Any], dests: list[str] | None = None, only: list[str] | 
                 try:
                     if not repo.is_initialized():
                         raise ResticError("リポジトリが初期化されていない（relic init で作る）")
-                    log(f"[{repo.name}] バックアップ開始")
+                    log(f"[{repo.name}] " + ("確認だけ（保存しない）" if dry_run else "バックアップ開始"))
                     summ = repo.backup(files_from, exclude_from, host, dry_run=dry_run)
-                    res.update(ok=True, snapshot=summ.get("snapshot_id", "")[:8], files_new=summ.get("files_new"),
+                    # restic は --dry-run でもスナップショット ID を返すが、保存はしていないので出さない
+                    res.update(ok=True, snapshot="" if dry_run else summ.get("snapshot_id", "")[:8],
+                               dry_run=dry_run, files_new=summ.get("files_new"),
                                files_changed=summ.get("files_changed"), bytes_added=summ.get("data_added"),
                                partial=summ.get("exit") == 3)
                     if not dry_run:
                         repo.forget(host, cfg.get("retention", {}))
-                    log(f"[{repo.name}] 完了 snapshot={res['snapshot']} 新規={res['files_new']} 変更={res['files_changed']}")
+                    if dry_run:
+                        log(f"[{repo.name}] 確認だけ: 保存するなら 新規={res['files_new']} 変更={res['files_changed']}"
+                            f"（スナップショットは作っていない）")
+                    else:
+                        log(f"[{repo.name}] 完了 snapshot={res['snapshot']} 新規={res['files_new']} 変更={res['files_changed']}")
                 except ResticError as e:
                     res["error"] = str(e)
                     log(f"[{repo.name}] 失敗: {e}")
@@ -201,7 +207,8 @@ def save(cfg: dict[str, Any], dests: list[str] | None = None, only: list[str] | 
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
             shutil.rmtree(P.staging_dir(), ignore_errors=True)
-        _write_last_run(results, plan)
+        if not dry_run:   # 確認だけの実行は「前回の保存」として記録しない
+            _write_last_run(results, plan)
     return results
 
 

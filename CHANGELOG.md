@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-08
+
+### Fixed
+- `relic save --dry-run` printed a snapshot ID (`完了 snapshot=…`), which looked like a real save. restic reports an ID even in dry-run mode; nothing was stored. The log now says `確認だけ（保存しない）` and shows only the counts, and a dry run no longer overwrites the last-run record shown in the Web UI.
+
+### Changed
+- README: note that a tagged install is not moved by `uv tool upgrade`; reinstall with the new tag and `--force`.
+
 ## [0.1.5] - 2026-12-08
 
 ### Added
@@ -82,7 +90,8 @@ All notable changes to this project are documented here. The format is based on 
 - Scheduled runs: systemd user timer on Linux, launchd on macOS.
 - Tests (pytest; real backup/restore when restic is installed) and CI on Ubuntu and macOS.
 
-[Unreleased]: https://github.com/zephel01/relic-backup/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/zephel01/relic-backup/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/zephel01/relic-backup/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/zephel01/relic-backup/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/zephel01/relic-backup/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/zephel01/relic-backup/compare/v0.1.2...v0.1.3
