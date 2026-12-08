@@ -526,3 +526,24 @@ def test_secret_scan_kinds_and_dummies(home, tmp_path):
     hit = [h for h in plan.secret_hits if h[0].name == "s.jsonl"]
     assert hit and hit[0][1] == 2 and hit[0][2]["GitHub"] == 1
     assert any("（GitHub 1、AWS アクセスキー ID 1）" in m for m in logs)
+
+
+@pytest.mark.skipif(not HAS_RESTIC, reason="restic が必要")
+def test_dry_run_does_not_save_or_record(home, tmp_path):
+    (home / ".claude").mkdir(exist_ok=True)
+    (home / ".claude/CLAUDE.md").write_text("# rules\n")
+    pw = tmp_path / "pw"
+    pw.write_text("test-password")
+    cfg = config.load()
+    cfg["destinations"] = [{"name": "t", "type": "local", "repository": str(tmp_path / "repo"), "password": f"file:{pw}"}]
+    runner.init_dest(cfg, "t")
+    assert all(r["ok"] for r in runner.save(cfg))
+    before = runner.last_run()
+    logs: list[str] = []
+    res = runner.save(cfg, dry_run=True, echo=logs.append)
+    assert res and res[0]["ok"] and res[0]["dry_run"] and res[0]["snapshot"] == ""
+    assert any("確認だけ（保存しない）" in m for m in logs)
+    assert not any("snapshot=" in m for m in logs)
+    from relic_backup.restic import Repo
+    assert len(Repo(cfg["destinations"][0]).snapshots()) == 1      # 増えていない
+    assert runner.last_run() == before                              # 前回の記録も変えない

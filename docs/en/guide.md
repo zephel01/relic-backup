@@ -2,7 +2,7 @@
 
 How to keep the settings and history of your AI coding tools safe with relic-backup: destinations, passwords and keys, daily operation, and restoring.
 
-- Applies to: v0.1.5
+- Applies to: v0.1.6
 - Command list: [README](../../README.md#quick-start)
 
 > [!NOTE]

@@ -75,11 +75,13 @@ sudo apt install restic        # Ubuntu
 brew install restic            # macOS
 
 # relic (add [tui] for the terminal UI)
-uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.5"
-# or: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.5"
+uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.6"
+# or: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.6"
 
 relic --version
 ```
+
+When installed with a tag, `uv tool upgrade` keeps that tag. To move to a new release, run the same command with the new tag and `uv tool install --force`.
 
 ## Quick start
 
