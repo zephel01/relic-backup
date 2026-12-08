@@ -75,8 +75,8 @@ sudo apt install restic        # Ubuntu
 brew install restic            # macOS
 
 # relic (add [tui] for the terminal UI)
-uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.4"
-# or: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.4"
+uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.5"
+# or: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.5"
 
 relic --version
 ```
@@ -191,6 +191,7 @@ relic ui --no-browser                  # on the server; open the printed URL loc
 | | English | 日本語 |
 |---|---|---|
 | Backup guide (destinations, keys, scheduling, restore, troubleshooting) | [guide.md](docs/en/guide.md) | [guide.md](docs/ja/guide.md) |
+| Cloudflare R2 as a destination (bucket, token, test results) | [cloudflare-r2.md](docs/en/cloudflare-r2.md) | [cloudflare-r2.md](docs/ja/cloudflare-r2.md) |
 
 ## Development
 
