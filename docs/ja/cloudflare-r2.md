@@ -109,6 +109,8 @@ rm -rf ~/restore-test
 | `relic check` | OK（取り出しテスト 10 件一致） |
 | `relic restore` | 取り出したファイルが元と一致 |
 
+Ubuntu Server 26.04（2026-12-09、Claude Code のみ、NAS と同時に保存）でも、1 回目 約 16 秒・2 回目 約 12 秒で、`relic check` と取り出しの照合が通った。systemd のタイマーからの実行も成功した。
+
 **削除の権限の確認**（任意）：relic は保存のたびに古い世代を整理する（`restic forget --prune`）。トークンの説明は「読み取り、書き込み、一覧表示」なので、削除まで通るかを一度確かめておくと安心。
 
 ```bash

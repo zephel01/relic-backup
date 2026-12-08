@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-09
+
+### Fixed
+- A local destination written with `~` (e.g. `repository = "~/nas/mac"`) was passed to restic as is. restic does not expand `~`, so it created a folder literally named `~` in the current directory and saved there — on the internal disk, not the NAS. The marker and folder checks expanded `~`, so no error was shown. `~` is now expanded for `local` destinations (also `local:~/…`).
+
+### Changed
+- Tested on Ubuntu Server 26.04 (relic 0.1.6, restic 0.18.1): save to a NAS (TrueNAS over NFS) and Cloudflare R2, `relic check`, restore, and a run from the systemd user timer. Also tested the NAS destination from macOS, including the stop when the marker is missing.
+- Guide: NFS mount on macOS, TrueNAS Mapall for mixed UIDs, and NAS test results. README lists the tested environments.
+
 ## [0.1.6] - 2026-12-08
 
 ### Fixed
@@ -91,7 +100,8 @@ All notable changes to this project are documented here. The format is based on 
 - Scheduled runs: systemd user timer on Linux, launchd on macOS.
 - Tests (pytest; real backup/restore when restic is installed) and CI on Ubuntu and macOS.
 
-[Unreleased]: https://github.com/zephel01/relic-backup/compare/v0.1.6...HEAD
+[Unreleased]: https://github.com/zephel01/relic-backup/compare/v0.1.7...HEAD
+[0.1.7]: https://github.com/zephel01/relic-backup/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/zephel01/relic-backup/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/zephel01/relic-backup/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/zephel01/relic-backup/compare/v0.1.3...v0.1.4

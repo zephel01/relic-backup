@@ -2,7 +2,7 @@
 
 relic-backup で、AI コーディングツールの設定と履歴を「なくならない形」で残すための手順。保存先の書き方、パスワードと鍵の扱い、毎日の運用、取り出し方までをまとめる。
 
-- 対象バージョン: v0.1.6
+- 対象バージョン: v0.1.7
 - コマンドの一覧は [README](../../README.ja.md#使い方)
 
 ## 目次
@@ -53,7 +53,7 @@ flowchart LR
 |---|---|---|
 | `name` | ○ | 保存先の名前。`--dest` で指定するときに使う |
 | `type` | ○ | `local` / `sftp` / `s3` / `b2` / `rest` |
-| `repository` | ○ | restic のリポジトリの場所 |
+| `repository` | ○ | restic のリポジトリの場所。ローカルの保存先は `~` も使える（v0.1.7 以降。v0.1.6 以前は絶対パスで書く） |
 | `password` | ○ | リポジトリのパスワードの参照。`op://` / `file:` / `env:`（[3章](#3-パスワードと鍵の管理)） |
 | `env` | | restic に渡す環境変数（クラウドのキーなど）。値は参照でも、そのままの文字列でもよい |
 | `marker` | | 目印ファイル。これが見えないとその保存先だけ止める |
@@ -115,12 +115,27 @@ Linux（NFS）の fstab の例。`nofail` と `_netdev` で、NAS が落ちて�
 nas.lan:/mnt/pool/backup  /mnt/nas-backup  nfs  defaults,_netdev,nofail,x-systemd.device-timeout=10s  0  0
 ```
 
+macOS で NFS をマウントする例（Mac の UID と NAS 側の持ち主が違うときは、下の Mapall を使う）:
+
+```bash
+mkdir -p ~/nas
+sudo mount -t nfs -o resvport,rw,nolocks,locallocks nas.lan:/mnt/pool/backup/relic ~/nas
+```
+
 macOS は Finder の「サーバへ接続」で SMB をマウントすると `/Volumes/<共有名>` になる。ログインし直すと外れていることがあるので、目印ファイルは必ず置く。
 
 NAS 側でできること:
 
 - **NAS のスナップショットを有効にする**（TrueNAS なら ZFS の定期スナップショット）。開発機が乗っ取られてリポジトリを消されても、NAS の側から戻せる。
 - relic 用のデータセット（共有フォルダ）を分け、開発機以外から書けないようにする。
+- **TrueNAS の NFS で Permission denied になるとき**：NFS は持ち主を UID で比べるので、Mac（UID 501）と Linux（UID 1000）が混ざると書けない。relic 用のデータセットを持ち主のユーザーとグループで 770 にし、NFS 共有の「マップオールユーザー／グループ」にそのユーザーを指定する。共有を許可するホストは、使うマシンの IP だけに絞る。
+
+筆者の環境（TrueNAS の NFS、2026-12-08〜09）での結果：
+
+| マシン | 1 回目の保存 | 2 回目の保存 | check・取り出し | 目印ファイル |
+|---|---|---|---|---|
+| Mac（14 ツール） | 約 28 秒、新規 25,390 ファイル | 約 22 秒、新規 0・変更 16 | 一致 | 外すと止まった |
+| Ubuntu Server 26.04（Claude Code のみ） | NAS と R2 の両方で約 16 秒 | 約 12 秒 | 一致 | ― |
 
 ### NAS（SFTP）
 

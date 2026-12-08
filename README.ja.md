@@ -74,8 +74,8 @@ sudo apt install restic        # Ubuntu
 brew install restic            # macOS
 
 # relic 本体（TUI も使うなら [tui] を付ける）
-uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.6"
-# または: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.6"
+uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.7"
+# または: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.7"
 
 relic --version
 ```
@@ -184,6 +184,7 @@ relic ui --no-browser                    # サーバーで。表示された URL
 
 ## 注意
 
+- **動作を確認した環境**：macOS（Apple Silicon）と Ubuntu Server 26.04。保存先は NAS（TrueNAS、NFS）と Cloudflare R2。保存・`relic check`・取り出し・定期実行（launchd / systemd）まで確認（2026-12-08〜09）
 - **定期実行では 1Password にサインインできない**。定期実行で使う保存先のパスワードは `file:`（権限 600）か、1Password のサービスアカウントで渡す
 - **クラウドの鍵はバケット専用にする**：削除の権限は必要（保存のたびに古い世代を消すため）。乗っ取られても消されないようにするには、保存先の側で守る（NAS のスナップショット、S3 のバージョニング、R2 のバケットロック）
 - **伏せたコピーは、そのまま戻すとキーが無い**：取り出したあと、キーだけ入れ直す

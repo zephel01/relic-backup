@@ -82,7 +82,7 @@ diff -r ~/restore-test$HOME/.codex/skills ~/.codex/skills && echo "identical"
 rm -rf ~/restore-test
 ```
 
-Result on the author's Mac (2026-12-08, 14 tools): init OK; first save about 33 s (25,392 new files); second save about 26 s (0 new, 16 changed — most of the time is the tool inventory and the file scan); `relic check` OK (10 files restored and compared); restored files identical.
+Result on the author's Mac (2026-12-08, 14 tools): init OK; first save about 33 s (25,392 new files); second save about 26 s (0 new, 16 changed — most of the time is the tool inventory and the file scan); `relic check` OK (10 files restored and compared); restored files identical. On Ubuntu Server 26.04 (2026-12-09, Claude Code only, saved together with a NAS): first save about 16 s, second about 12 s, `relic check` and restore OK, and a run from the systemd timer succeeded.
 
 **Delete permission (optional):** relic prunes old snapshots after each save (`restic forget --prune`). The token is described as "read, write and list", so check once that deletion works:
 

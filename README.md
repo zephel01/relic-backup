@@ -75,8 +75,8 @@ sudo apt install restic        # Ubuntu
 brew install restic            # macOS
 
 # relic (add [tui] for the terminal UI)
-uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.6"
-# or: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.6"
+uv tool install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.7"
+# or: pipx install "relic-backup[tui] @ git+https://github.com/zephel01/relic-backup@v0.1.7"
 
 relic --version
 ```
@@ -183,6 +183,7 @@ relic ui --no-browser                  # on the server; open the printed URL loc
 
 ## Notes
 
+- **Tested on** macOS (Apple Silicon) and Ubuntu Server 26.04, with a NAS (TrueNAS over NFS) and Cloudflare R2 as destinations: save, `relic check`, restore and scheduled runs (launchd / systemd) (2026-12-08 to 12-09).
 - **Scheduled runs cannot sign in to 1Password.** For destinations used by the schedule, pass the password via `file:` (mode 600) or a 1Password service account.
 - **Scope cloud keys to one bucket.** Delete permission is required, because relic prunes old snapshots after every save. For backups a compromised machine cannot delete, use storage-side protection (NAS snapshots, S3 versioning, R2 bucket locks).
 - **Redacted copies have no keys.** After restoring, put the keys back.

@@ -38,6 +38,20 @@ def resolve_secret(ref: str) -> str:
     return ref
 
 
+def repo_location(dest: dict[str, Any]) -> str:
+    """restic に渡すリポジトリの場所。ローカルの保存先は ~ をホームに展開する。
+
+    restic 自身は ~ を展開しないので、そのまま渡すと「~ という名前のフォルダ」が
+    カレントディレクトリに作られ、NAS ではなく内蔵ディスクに保存されてしまう。
+    """
+    repo = str(dest.get("repository", ""))
+    if dest.get("type") == "local":
+        if repo.startswith("local:"):
+            return "local:" + os.path.expanduser(repo[6:])
+        return os.path.expanduser(repo)
+    return repo
+
+
 class Repo:
     def __init__(self, dest: dict[str, Any]):
         self.dest = dest
@@ -47,7 +61,7 @@ class Repo:
         if not shutil.which("restic"):
             raise ResticError("restic が見つからない（apt / brew で入れる）")
         e = dict(os.environ)
-        e["RESTIC_REPOSITORY"] = str(self.dest["repository"])
+        e["RESTIC_REPOSITORY"] = repo_location(self.dest)
         e["RESTIC_PASSWORD"] = resolve_secret(self.dest["password"])
         for k, v in (self.dest.get("env") or {}).items():
             e[str(k)] = resolve_secret(str(v))
@@ -60,7 +74,7 @@ class Repo:
         if marker and not Path(os.path.expanduser(marker)).exists():
             return False, f"目印ファイルが見えない: {marker}（未マウント？）"
         if self.dest.get("type") == "local":
-            repo = Path(os.path.expanduser(str(self.dest["repository"])))
+            repo = Path(repo_location(self.dest).removeprefix("local:"))
             if not repo.parent.exists():
                 return False, f"保存先のフォルダがない: {repo.parent}"
         return True, ""

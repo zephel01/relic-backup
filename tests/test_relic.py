@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import urllib.request
@@ -547,3 +548,34 @@ def test_dry_run_does_not_save_or_record(home, tmp_path):
     from relic_backup.restic import Repo
     assert len(Repo(cfg["destinations"][0]).snapshots()) == 1      # 増えていない
     assert runner.last_run() == before                              # 前回の記録も変えない
+
+
+def test_local_repository_expands_tilde(home, tmp_path, monkeypatch):
+    from relic_backup.restic import Repo, repo_location
+    h = Path(os.environ["HOME"])
+    assert repo_location({"type": "local", "repository": "~/nas/mac"}) == str(h / "nas/mac")
+    assert repo_location({"type": "local", "repository": "local:~/nas/mac"}) == "local:" + str(h / "nas/mac")
+    # ローカル以外はそのまま
+    s3 = "s3:https://example.com/bucket/~x"
+    assert repo_location({"type": "s3", "repository": s3}) == s3
+    monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/" + name)
+    pw = tmp_path / "pw"
+    pw.write_text("secret")
+    env = Repo({"name": "nas", "type": "local", "repository": "~/nas/mac", "password": f"file:{pw}"}).env()
+    assert env["RESTIC_REPOSITORY"] == str(h / "nas/mac")
+
+
+@pytest.mark.skipif(not HAS_RESTIC, reason="restic がない")
+def test_save_to_tilde_repository_writes_under_home(home, tmp_path, monkeypatch):
+    cfg = config.load()
+    d = _setup_dest(tmp_path)
+    h = Path(os.environ["HOME"])
+    (h / "nas").mkdir()
+    d["repository"] = "~/nas/mac"
+    cfg["destinations"] = [d]
+    monkeypatch.chdir(tmp_path)
+    runner.init_dest(cfg, "nas")
+    res = runner.save(cfg)
+    assert res[0]["ok"], res
+    assert (h / "nas/mac/config").exists()
+    assert not (tmp_path / "~").exists()
